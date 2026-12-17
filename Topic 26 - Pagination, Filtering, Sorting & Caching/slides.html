@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 26: Pagination, Filtering, Sorting &amp; Caching (9:16 Editorial Tech)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f6f5f1;
+      --bg-surface: #ffffff;
+      --bg-subtle: #efede6;
+      --bg-ink: #111318;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfdcd3;
+      --border-strong: #c8c4b8;
+      --text-main: #111318;
+      --text-body: #373c47;
+      --text-muted: #646a78;
+
+      --cobalt: #1d4ed8;
+      --cobalt-soft: #eef4ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 74px 70px 216px 44px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 33px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 17px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Clean SVG Icon Wrapper */
+    .ico {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: -3px;
+    }
+    .ico-sm { width: 15px; height: 15px; vertical-align: -2px; }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #262a36;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 15.6px;
+      color: var(--text-body);
+      line-height: 1.46;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 11px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.8px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14.5px;
+      color: var(--text-body);
+      line-height: 1.42;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 36px;
+    }
+    .ide-tab-list {
+      display: flex;
+      align-items: stretch;
+    }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 8px 14px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 12px 15px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.4px;
+      line-height: 1.52;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.5px;
+      line-height: 1.5;
+      padding: 11px 14px 11px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.12);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 24px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 8px;
+      color: #4b5563;
+      font-size: 11px;
+      user-select: none;
+    }
+    .g {
+      width: 26px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .at { color: #fca5a5; font-weight: 600; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .num-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12.5px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 12px 15px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14.8px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #262a36; color: #f8fafc; }
+
+    /* Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 11px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 14.4px;
+      line-height: 1.38;
+    }
+    th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child td { border-bottom: none; }
+
+    /* Swagger UI */
+    .sw-win {
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .sw-bar {
+      background: #1b1f24;
+      color: #89bf04;
+      padding: 9px 15px;
+      font-weight: 700;
+      font-size: 13.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sw-method {
+      background: #61affe;
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 74px 70px 216px 44px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 26 • 9:16</span>
+      <span>Pagination, Filtering, Sorting &amp; Caching</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- SLIDE 02: THE PROBLEM WITH ToListAsync() -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Đừng bao giờ trả về hết DB!</h1>
+          <p class="subtitle">Khi bảng tăng lên 100.000+ dòng, một lệnh <code class="inline">ToListAsync()</code> không giới hạn sẽ đánh sập API.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① NỖI ĐAU THỰC TẾ</span>
+            <span class="panel-title">GET /api/products → Kéo 100.000 dòng</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--crimson);">DB &amp; RAM quá tải</div>
+              <p class="sub-desc">SQL Server đọc toàn bộ bảng, EF Core giữ 100k object trong RAM server.</p>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--crimson);">Mạng &amp; App đứng hình</div>
+              <p class="sub-desc">Response JSON nặng hàng chục MB, mobile client parse xong là lag.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ 4 lớp tối ưu chuẩn Production</span>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② GIẢI PHÁP TỔNG THỂ</span>
+            <span class="panel-title">Xử lý đúng thứ tự trước khi trả JSON</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card cobalt">
+              <div class="sub-title" style="color:var(--cobalt);">1. Filtering (Lọc)</div>
+              <p class="sub-desc">Chỉ lấy đúng dòng khớp từ khóa, danh mục, khoảng giá.</p>
+            </div>
+            <div class="sub-card teal">
+              <div class="sub-title" style="color:var(--teal);">2. Sorting (Sắp xếp)</div>
+              <p class="sub-desc">Xếp thứ tự theo giá, ngày tạo ngay trên SQL Server.</p>
+            </div>
+            <div class="sub-card emerald">
+              <div class="sub-title" style="color:var(--emerald);">3. Pagination (Phân trang)</div>
+              <p class="sub-desc">Cắt từng trang nhỏ (<code class="inline">Skip/Take</code>), chỉ trả 10–20 dòng.</p>
+            </div>
+            <div class="sub-card amber">
+              <div class="sub-title" style="color:var(--amber);">4. Caching (Nhớ tạm)</div>
+              <p class="sub-desc">Lưu kết quả nóng vào RAM / Redis để lần sau trả &lt;2ms.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Nguyên tắc ③: Không bao giờ để endpoint <code class="inline">GET</code> danh sách chạy không có giới hạn trang.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 03: QUERY PARAMETERS DTO -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Gom Query Params gọn với DTO</h1>
+          <p class="subtitle">Thay vì truyền 6–7 tham số rời rạc vào Controller, hãy đóng gói vào một class chuyên biệt.</p>
+        </div>
+
+        <div class="panel tint-amber" style="padding:12px 15px;">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">① TRÁNH CODE RỐI</span>
+            <span class="panel-title">Không viết: GetAll(string? search, int? catId, ...)</span>
+          </div>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductQueryParams.cs</div>
+              <div class="ide-tab muted">ProductsController.cs</div>
+            </div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">public class</span> <span class="ty">ProductQueryParams</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">    <span class="kw">public string?</span> Search { <span class="kw">get</span>; <span class="kw">set</span>; }</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    <span class="kw">public decimal?</span> MinPrice { <span class="kw">get</span>; <span class="kw">set</span>; }</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-teal">2</span></span><span class="c">    <span class="kw">public string?</span> SortBy { <span class="kw">get</span>; <span class="kw">set</span>; } = <span class="str">"id"</span>;</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">    <span class="kw">public bool</span> IsDescending { <span class="kw">get</span>; <span class="kw">set</span>; } = <span class="kw">false</span>;</span></div>
+            <div class="cl hl"><span class="ln">7</span><span class="g"><span class="anno a-emerald">3</span></span><span class="c">    <span class="kw">private const int</span> MaxPageSize = 50;</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">    <span class="kw">public int</span> PageNumber { <span class="kw">get</span>; <span class="kw">set</span>; } = 1;</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">    <span class="kw">private int</span> _pageSize = 10;</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">    <span class="kw">public int</span> PageSize {</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">        <span class="kw">get</span> => _pageSize;</span></div>
+            <div class="cl"><span class="ln">12</span><span class="g"></span><span class="c">        <span class="kw">set</span> => _pageSize = (value &gt; MaxPageSize) ? MaxPageSize : value;</span></div>
+            <div class="cl"><span class="ln">13</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">14</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+          <div class="ide-status">
+            <span>Controller: GetAll([FromQuery] ProductQueryParams q)</span>
+            <span>UTF-8</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong>Nhóm Filter:</strong> Cho phép nullable (<code class="inline">?</code>) để người dùng có thể bỏ trống bất kỳ tiêu chí lọc nào.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-teal">2</span>
+            <p class="body-text"><strong>Nhóm Sort:</strong> Đặt mặc định <code class="inline">"id"</code> để phân trang luôn ổn định thứ tự.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">3</span>
+            <p class="body-text"><strong>Chặn trần <code class="inline">MaxPageSize = 50</code>:</strong> Ngăn client phá server bằng <code class="inline">?pageSize=999999</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 04: IQUERYABLE FILTERING & SORTING -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Lọc &amp; Sắp xếp ngay tại SQL Server</h1>
+          <p class="subtitle">Dùng <code class="inline">IQueryable&lt;T&gt;</code> để ghép điều kiện động — chỉ gửi 1 câu SQL tối ưu xuống DB.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductService.cs</div>
+              <div class="ide-tab muted">AppDbContext.cs</div>
+            </div>
+            <span class="ide-lang">EF Core 8</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">var</span> query = _db.Products.<span class="fn">AsNoTracking</span>().<span class="fn">AsQueryable</span>();</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-teal">2</span></span><span class="c"><span class="kw">if</span> (!<span class="kw">string</span>.<span class="fn">IsNullOrWhiteSpace</span>(q.Search))</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    query = query.<span class="fn">Where</span>(p => p.Name.<span class="fn">Contains</span>(q.Search));</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c"><span class="kw">if</span> (q.MinPrice.HasValue)</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">    query = query.<span class="fn">Where</span>(p => p.Price >= q.MinPrice);</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">8</span><span class="g"><span class="anno a-emerald">3</span></span><span class="c">query = q.SortBy?.<span class="fn">ToLower</span>() <span class="kw">switch</span> {</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">    <span class="str">"price"</span> => q.IsDescending</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">        ? query.<span class="fn">OrderByDescending</span>(p => p.Price)</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">        : query.<span class="fn">OrderBy</span>(p => p.Price),</span></div>
+            <div class="cl"><span class="ln">12</span><span class="g"></span><span class="c">    _ => query.<span class="fn">OrderBy</span>(p => p.Id)</span></div>
+            <div class="cl"><span class="ln">13</span><span class="g"></span><span class="c">};</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong><code class="inline">AsNoTracking()</code>:</strong> Tắt Change Tracker cho API chỉ đọc → giảm ~30% RAM &amp; tăng tốc query.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-teal">2</span>
+            <p class="body-text"><strong>Deferred Execution:</strong> Các lệnh <code class="inline">.Where()</code> chưa chạy ngay mà chỉ tích lũy biểu thức SQL.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">3</span>
+            <p class="body-text"><strong>Whitelist bằng <code class="inline">switch</code>:</strong> An toàn tuyệt đối, không bao giờ lo lỗi SQL Injection.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-crimson">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Cảnh báo: Gọi <code class="inline">ToListAsync()</code> trước <code class="inline">.Where()</code> sẽ kéo hết DB lên C# rồi mới lọc!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 05: SKIP/TAKE & PAGED RESULT -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Phân trang chuẩn với <code class="inline">PagedResult&lt;T&gt;</code></h1>
+          <p class="subtitle">Cắt đúng số dòng bằng <code class="inline">Skip/Take</code> và trả kèm metadata để Frontend dựng thanh chuyển trang.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductService.cs</div>
+              <div class="ide-tab muted">PagedResult.cs</div>
+            </div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">var</span> totalCount = <span class="kw">await</span> query.<span class="fn">CountAsync</span>();</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-teal">2</span></span><span class="c"><span class="kw">var</span> items = <span class="kw">await</span> query</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    .<span class="fn">Skip</span>((q.PageNumber - 1) * q.PageSize)</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">    .<span class="fn">Take</span>(q.PageSize)</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">    .<span class="fn">ToListAsync</span>();</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">8</span><span class="g"><span class="anno a-emerald">3</span></span><span class="c"><span class="kw">return new</span> <span class="ty">PagedResult&lt;ProductDto&gt;</span>(items, totalCount, q.PageNumber, q.PageSize);</span></div>
+          </div>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>SQL Server Profiler (Câu lệnh EF Core sinh ra)</span>
+            <span class="ps-ok">2 Queries</span>
+          </div>
+          <div class="term-body"><span class="ps-dim">-- 1. Đếm tổng số dòng sau khi lọc</span>
+<span class="ps-prompt">SELECT</span> COUNT(*) <span class="ps-prompt">FROM</span> [Products] <span class="ps-prompt">WHERE</span> [Price] >= 1000;
+<span class="ps-dim">-- 2. Cắt đúng 10 dòng cho trang 2</span>
+<span class="ps-prompt">SELECT</span> * <span class="ps-prompt">FROM</span> [Products] <span class="ps-prompt">ORDER BY</span> [Price] <span class="ps-prompt">DESC</span>
+<span class="ps-ok">OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY;</span></div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong>Đếm <code class="inline">CountAsync()</code> trước:</strong> Lấy tổng số dòng khớp điều kiện lọc.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-teal">2</span>
+            <p class="body-text"><strong>Công thức <code class="inline">Skip((page - 1) * size).Take(size)</code>:</strong> Trang 1 bỏ 0 dòng, trang 2 bỏ 10 dòng.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">3</span>
+            <p class="body-text"><strong>Trả <code class="inline">PagedResult&lt;T&gt;</code>:</strong> Gồm <code class="inline">items</code>, <code class="inline">totalCount</code>, <code class="inline">totalPages</code>, <code class="inline">hasNext</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 06: SWAGGER UI TEST -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Test thực tế trên Swagger UI</h1>
+          <p class="subtitle">Kết hợp Filter + Sort + Pagination trong một URL chuẩn RESTful chỉ mất ~18ms.</p>
+        </div>
+
+        <div class="sw-win">
+          <div class="sw-bar">
+            <span>Swagger UI • v1</span>
+            <span style="font-size:11.5px; color:#cbd5e1;">ASP.NET Core Web API</span>
+          </div>
+          <div style="padding:13px 15px; display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; align-items:center; gap:9px; background:#ebf3fb; border:1px solid #61affe; border-radius:8px; padding:8px 11px;">
+              <span class="sw-method">GET</span>
+              <span style="font-family:'JetBrains Mono', monospace; font-size:12.5px; font-weight:700; color:#0f172a; overflow-wrap:anywhere;">/api/products?search=iphone&amp;minPrice=1000&amp;sortBy=price&amp;isDescending=true&amp;pageNumber=2&amp;pageSize=10</span>
+            </div>
+            <div class="grid-2" style="gap:8px;">
+              <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:12.8px;">
+                <strong style="color:var(--cobalt);">① Filter:</strong> <code class="inline">search=iphone</code>, <code class="inline">minPrice=1000</code>
+              </div>
+              <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:12.8px;">
+                <strong style="color:var(--teal);">② Sort &amp; Page:</strong> giá giảm dần, trang 2 (10 item)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>Response Body • Status 200 OK</span>
+            <span class="ps-ok">18 ms • 2.4 KB</span>
+          </div>
+          <div class="term-body">{
+  <span class="kw">"items"</span>: [
+    { <span class="kw">"id"</span>: 42, <span class="kw">"name"</span>: <span class="str">"iPhone 16 Pro Max"</span>, <span class="kw">"price"</span>: 1299 },
+    <span class="ps-dim">// ... 9 sản phẩm tiếp theo</span>
+  ],
+  <span class="kw">"totalCount"</span>: 47,
+  <span class="kw">"pageNumber"</span>: 2,
+  <span class="kw">"pageSize"</span>: 10,
+  <span class="kw">"totalPages"</span>: 5,
+  <span class="kw">"hasPrevious"</span>: <span class="ps-ok">true</span>,
+  <span class="kw">"hasNext"</span>: <span class="ps-ok">true</span>
+}</div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>③ Kết quả: Thay vì tải 100.000 dòng, API chỉ trả 2.4 KB gọn nhẹ — Frontend dựng phân trang cực dễ.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 07: CACHING & CACHE-ASIDE PATTERN -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Caching: Giảm tải 90% truy vấn DB</h1>
+          <p class="subtitle">Những dữ liệu đọc nhiều nhưng ít đổi (danh mục, trang 1 hot) không cần lúc nào cũng hỏi lại SQL.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① LUỒNG CACHE-ASIDE PATTERN</span>
+            <span class="panel-title">Kiểm tra Cache trước, thiếu mới gọi DB</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card emerald">
+              <div class="sub-title" style="color:var(--emerald);">Cache HIT (Có sẵn)</div>
+              <p class="sub-desc">Lấy trực tiếp từ RAM / Redis → Trả ngay cho Client trong <strong>&lt;2ms</strong>.</p>
+            </div>
+            <div class="sub-card amber">
+              <div class="sub-title" style="color:var(--amber);">Cache MISS (Chưa có)</div>
+              <p class="sub-desc">Query SQL Server → Lưu kết quả vào Cache kèm <strong>TTL</strong> → Trả Client.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ Chọn công cụ Caching phù hợp</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:26%;">Tiêu chí</th>
+                <th class="hi" style="width:37%;">IMemoryCache</th>
+                <th style="width:37%;">Redis (IDistributedCache)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Nơi lưu trữ</strong></td>
+                <td class="hi">RAM của chính server API</td>
+                <td>Server Redis độc lập</td>
+              </tr>
+              <tr>
+                <td><strong>Tốc độ</strong></td>
+                <td class="hi">Nhanh nhất (micro-giây)</td>
+                <td>Rất nhanh (~1–2ms qua mạng)</td>
+              </tr>
+              <tr>
+                <td><strong>Nhiều Server</strong></td>
+                <td class="hi">Không chia sẻ được</td>
+                <td>Dùng chung mọi instance API</td>
+              </tr>
+              <tr>
+                <td><strong>Khi dùng</strong></td>
+                <td class="hi">1 server, dự án vừa &amp; nhỏ</td>
+                <td>Microservices, Load Balancer</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>② Khuyên dùng: Bắt đầu với <code class="inline">IMemoryCache</code> (có sẵn trong .NET), cần scale nhiều server thì lên Redis.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 08: IMEMORYCACHE IMPLEMENTATION -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Thực hành <code class="inline">IMemoryCache</code> trong 5 phút</h1>
+          <p class="subtitle">Tích hợp sẵn trong ASP.NET Core — không cần cài thêm thư viện hay Docker bên ngoài.</p>
+        </div>
+
+        <div class="panel tint-cobalt" style="padding:12px 15px;">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① ĐĂNG KÝ SERVICE</span>
+            <span class="panel-title"><code class="inline">builder.Services.AddMemoryCache();</code></span>
+          </div>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductService.cs</div>
+              <div class="ide-tab muted">Program.cs</div>
+            </div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">var</span> key = <span class="str">$"prod_{q.Search}_{q.SortBy}_{q.PageNumber}_{q.PageSize}"</span>;</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-teal">2</span></span><span class="c"><span class="kw">if</span> (_cache.<span class="fn">TryGetValue</span>(key, <span class="kw">out</span> <span class="ty">PagedResult&lt;ProductDto&gt;?</span> cached))</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    <span class="kw">return</span> cached!;</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"><span class="kw">var</span> result = <span class="kw">await</span> <span class="fn">QueryDatabaseAsync</span>(q);</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">8</span><span class="g"><span class="anno a-emerald">3</span></span><span class="c"><span class="kw">var</span> opts = <span class="kw">new</span> <span class="ty">MemoryCacheEntryOptions</span>()</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">    .<span class="fn">SetAbsoluteExpiration</span>(<span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(5))</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">    .<span class="fn">SetSlidingExpiration</span>(<span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(1));</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">_cache.<span class="fn">Set</span>(key, result, opts);</span></div>
+            <div class="cl"><span class="ln">12</span><span class="g"></span><span class="c"><span class="kw">return</span> result;</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong>Key phải chứa đủ Query Params:</strong> Nếu quên <code class="inline">PageNumber</code>, trang 1 và trang 2 sẽ trả trùng dữ liệu!</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-teal">2</span>
+            <p class="body-text"><strong><code class="inline">TryGetValue</code>:</strong> Kiểm tra RAM trước, trúng thì <code class="inline">return</code> ngay không chạm DB.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">3</span>
+            <p class="body-text"><strong>Absolute vs Sliding TTL:</strong> Tối đa 5 phút hết hạn hẳn, hoặc 1 phút không ai gọi sẽ tự xóa.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 09: REDIS (IDISTRIBUTEDCACHE) -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Nâng cấp lên Redis cho nhiều Server</h1>
+          <p class="subtitle">Khi hệ thống chạy nhiều container API, hãy dùng <code class="inline">IDistributedCache</code> để dùng chung 1 kho Cache.</p>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>PowerShell • Cài NuGet &amp; Chạy Redis</span>
+            <span class="ps-ok">Docker</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">PS&gt;</span> <span class="ps-cmd">dotnet add package Microsoft.Extensions.Caching.StackExchangeRedis</span>
+<span class="ps-prompt">PS&gt;</span> <span class="ps-cmd">docker run -d -p 6379:6379 --name redis redis:7-alpine</span></div>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Program.cs</div>
+              <div class="ide-tab muted">ProductService.cs</div>
+            </div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">builder.Services.<span class="fn">AddStackExchangeRedisCache</span>(opt =></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">    opt.Configuration = <span class="str">"localhost:6379"</span>);</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c"><span class="cm">// Trong ProductService (inject IDistributedCache _redis):</span></span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-teal">2</span></span><span class="c"><span class="kw">var</span> json = <span class="kw">await</span> _redis.<span class="fn">GetStringAsync</span>(key);</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"><span class="kw">if</span> (json <span class="kw">is not null</span>)</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    <span class="kw">return</span> <span class="ty">JsonSerializer</span>.<span class="fn">Deserialize&lt;PagedResult&lt;ProductDto&gt;&gt;</span>(json)!;</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">9</span><span class="g"><span class="anno a-emerald">3</span></span><span class="c"><span class="kw">await</span> _redis.<span class="fn">SetStringAsync</span>(key, <span class="ty">JsonSerializer</span>.<span class="fn">Serialize</span>(result),</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">    <span class="kw">new</span> <span class="ty">DistributedCacheEntryOptions</span> { AbsoluteExpirationRelativeToNow = <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(5) });</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong>Đăng ký Redis:</strong> Dùng chung qua interface chuẩn <code class="inline">IDistributedCache</code> của Microsoft.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-teal">2</span>
+            <p class="body-text"><strong>Serialize JSON:</strong> Khác với MemoryCache lưu object trực tiếp, Redis lưu chuỗi JSON hoặc byte.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: CACHE INVALIDATION -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Cache Invalidation: Tránh dữ liệu cũ</h1>
+          <p class="subtitle">Admin vừa đổi giá sản phẩm, nhưng khách vẫn thấy giá cũ vì Cache chưa hết hạn — xử lý sao?</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① TÌNH HUỐNG STALE DATA</span>
+            <span class="panel-title">DB đã cập nhật 500k, nhưng Cache vẫn giữ 900k</span>
+          </div>
+          <p class="body-text">Nếu đặt TTL 30 phút mà không xóa Cache khi ghi dữ liệu, người dùng sẽ nhìn thấy dữ liệu sai lệch suốt 30 phút đó.</p>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ 2 Chiến lược xử lý chuẩn thực tế</span>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductService.cs</div>
+            </div>
+            <span class="ide-lang">Update / Delete</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">public async Task</span> <span class="fn">UpdatePriceAsync</span>(<span class="kw">int</span> id, <span class="kw">decimal</span> newPrice)</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    <span class="cm">// 1. Lưu thay đổi vào SQL Server</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    <span class="kw">await</span> _db.<span class="fn">SaveChangesAsync</span>();</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">6</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">    <span class="cm">// 2. Xóa ngay Cache chi tiết hoặc Cache key cố định</span></span></div>
+            <div class="cl hl"><span class="ln">7</span><span class="g"></span><span class="c">    <span class="kw">await</span> _redis.<span class="fn">RemoveAsync</span>(<span class="str">$"product_{id}"</span>);</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="sub-card emerald">
+            <div class="sub-title" style="color:var(--emerald);">Xóa chủ động (Remove)</div>
+            <p class="sub-desc">Phù hợp cho key cố định như <code class="inline">product_{id}</code>, <code class="inline">categories_all</code> khi Create/Update/Delete.</p>
+          </div>
+          <div class="sub-card cobalt">
+            <div class="sub-title" style="color:var(--cobalt);">TTL ngắn (30s–2 phút)</div>
+            <p class="sub-desc">Phù hợp cho danh sách tìm kiếm nhiều bộ lọc — chấp nhận trễ vài chục giây.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-amber">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>③ Ghi nhớ: Luôn gọi <code class="inline">RemoveAsync</code> SAU khi <code class="inline">SaveChangesAsync()</code> thành công!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: 3 COMMON MISTAKES & CHECKLIST -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi kinh điển &amp; Checklist tối ưu</h1>
+          <p class="subtitle">Kiểm tra nhanh những cạm bẫy hay gặp nhất khi làm Pagination &amp; Caching.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① 3 LỖI CẦN TRÁNH</span>
+          </div>
+          <div class="explain-list">
+            <div class="explain-row" style="padding:9px 12px;">
+              <span class="num-dot nd-crimson">1</span>
+              <p class="body-text"><strong>Không giới hạn <code class="inline">pageSize</code>:</strong> User truyền <code class="inline">?pageSize=999999</code> → tự biến mình thành nạn nhân DDoS.</p>
+            </div>
+            <div class="explain-row" style="padding:9px 12px;">
+              <span class="num-dot nd-crimson">2</span>
+              <p class="body-text"><strong>Nối chuỗi <code class="inline">SortBy</code> vào raw SQL:</strong> Tuyệt đối không ghép thẳng input người dùng vào <code class="inline">ORDER BY</code> → lỗ hổng SQL Injection.</p>
+            </div>
+            <div class="explain-row" style="padding:9px 12px;">
+              <span class="num-dot nd-crimson">3</span>
+              <p class="body-text"><strong>Cache nhầm dữ liệu cá nhân:</strong> Không gắn <code class="inline">userId</code> vào key → User A xem nhầm giỏ hàng của User B!</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel tint-emerald">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">② CHECKLIST VÀNG PRODUCTION</span>
+          </div>
+          <div class="grid-2" style="gap:9px;">
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--emerald);">AsNoTracking()</div>
+              <p class="sub-desc">Bắt buộc cho mọi endpoint chỉ đọc danh sách.</p>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--emerald);">MaxPageSize = 50</div>
+              <p class="sub-desc">Chặn trần kích thước trang ngay trong DTO.</p>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--emerald);">Whitelist Sort</div>
+              <p class="sub-desc">Dùng <code class="inline">switch</code> ánh xạ tên cột an toàn.</p>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--emerald);">Key Cache chuẩn</div>
+              <p class="sub-desc">Gồm đủ Query Params (+ <code class="inline">userId</code> nếu riêng tư).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>③ Kết hợp đủ 4 lớp giúp API chịu tải gấp nhiều lần mà chưa cần nâng cấp phần cứng DB.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: SUMMARY & NEXT TOPIC TEASER -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng kết Phase 5 &amp; Bước tiếp theo</h1>
+          <p class="subtitle">Hoàn tất chặng Database &amp; Web API Thực Chiến (Topic 21–26) — sẵn sàng lên tầm kiến trúc sư!</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">① TRỌN BỘ TOPIC 26</span>
+            <span class="panel-title">Pipeline tối ưu Endpoint danh sách</span>
+          </div>
+          <div class="term-win">
+            <div class="term-body" style="padding:11px 14px; font-size:12.8px;"><span class="ps-prompt">[FromQuery]</span> ProductQueryParams (Filter + Sort + MaxPageSize)
+   <span class="ps-dim">↓</span>
+<span class="ps-ok">IQueryable</span> (<span class="kw">AsNoTracking</span> + <span class="kw">Where</span> + <span class="kw">OrderBy</span> + <span class="kw">Skip/Take</span>)
+   <span class="ps-dim">↓</span>
+<span class="ps-warn">Cache-Aside</span> (IMemoryCache / Redis IDistributedCache + TTL)
+   <span class="ps-dim">↓</span>
+<span class="ps-cmd">PagedResult&lt;T&gt;</span> (Items + TotalCount + TotalPages + HasNext)</div>
+          </div>
+        </div>
+
+        <div class="panel dark-ink">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② NHÁ HÀNG PHASE 6 • TOPIC 27</span>
+            <span class="panel-title">Clean Architecture trong .NET</span>
+          </div>
+          <p class="body-text">Dự án càng lớn, code càng dễ rối nếu dồn hết vào 1 project. Topic 27 sẽ hướng dẫn chia <strong>4 tầng chuẩn kỹ sư Backend</strong>:</p>
+          <div class="grid-2" style="gap:8px; margin-top:2px;">
+            <div style="background:#1e2230; border:1px solid #2e3447; border-radius:9px; padding:9px 11px;">
+              <strong style="color:#60a5fa; font-size:13.5px;">Domain &amp; Application</strong>
+              <p style="color:#cbd5e1; font-size:12.8px; margin-top:2px;">Entities, Business Rules, Use Cases — không phụ thuộc DB.</p>
+            </div>
+            <div style="background:#1e2230; border:1px solid #2e3447; border-radius:9px; padding:9px 11px;">
+              <strong style="color:#34d399; font-size:13.5px;">Infrastructure &amp; API</strong>
+              <p style="color:#cbd5e1; font-size:12.8px; margin-top:2px;">EF Core, Redis, Controllers — tuân thủ Dependency Rule.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span>③ Lưu lại bộ slide để áp dụng ngay &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> để đón xem Topic 27!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>

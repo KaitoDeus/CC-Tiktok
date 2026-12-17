@@ -1,0 +1,11 @@
+Topic 26 — Pagination, Filtering, Sorting & Caching trong ASP.NET Core (.NET 8+) ⚡
+
+API trả về 100.000 dòng một lúc là sập ngay! Vuốt từng ảnh để tối ưu Web API chuẩn thực chiến:
+• Slide 02–03: Vì sao phải bỏ ToListAsync() toàn bộ & gom Query Params chuẩn với [FromQuery]
+• Slide 04–06: Ghép Where/OrderBy trên IQueryable, cắt trang Skip/Take & test Swagger UI
+• Slide 07–09: Cơ chế Cache-Aside, triển khai IMemoryCache & nâng cấp lên Redis (IDistributedCache)
+• Slide 10–12: Xóa cache khi dữ liệu đổi, 3 lỗi kinh điển & nhá hàng Topic 27 (Clean Architecture)
+
+Lưu lại bộ slide để áp dụng vào dự án .NET và Follow @kaitodeus để đón xem Phase 6 nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #webapi #pagination #caching #redis #backend #laptrinh #coding #vibecoding
