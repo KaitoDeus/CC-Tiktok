@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Topic 22: DTOs &amp; Validation trong ASP.NET Core Web API (Slides 2–16)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-canvas: #f7f8fa;
+      --bg-card: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --cyan: #0891b2;
+      --cyan-soft: #ecfeff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+      --code-bg: #1e293b;
+      --code-text: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    .toolbar {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+    }
+
+    .toolbar-title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toolbar-badge {
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--blue); border-color: var(--blue); }
+
+    .page-indicator {
+      font-size: 13px;
+      font-weight: 600;
+      color: #cbd5e1;
+      min-width: 72px;
+      text-align: center;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .slide {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: var(--bg-canvas);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      padding: 34px 48px 38px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .slide-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--blue);
+      background: var(--blue-soft);
+      border: 1px solid #bfdbfe;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    h1 {
+      font-size: 30px;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .lead-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .lead-list li {
+      font-size: 16px;
+      color: var(--text-body);
+      line-height: 1.48;
+      padding-left: 20px;
+      position: relative;
+    }
+
+    .lead-list li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--blue);
+      font-weight: 800;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+
+    .grid-3 .card { justify-content: space-between; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+
+    .accent-top-blue { border-top: 4px solid var(--blue); }
+    .accent-top-violet { border-top: 4px solid var(--violet); }
+    .accent-top-cyan { border-top: 4px solid var(--cyan); }
+    .accent-top-rose { border-top: 4px solid var(--rose); }
+    .accent-top-amber { border-top: 4px solid var(--amber); }
+    .accent-top-green { border-top: 4px solid var(--green); }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-text { font-size: 14.5px; color: var(--text-body); line-height: 1.5; }
+
+    .flow-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0 18px;
+    }
+
+    .flow-node {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 14px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    .flow-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+
+    .pill-gradient {
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .callout {
+      background: var(--blue-soft);
+      border-left: 4px solid var(--blue);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #1e3a8a;
+    }
+
+    .callout-rose {
+      background: var(--rose-soft);
+      border-left: 4px solid var(--rose);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #881337;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-card);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    th, td {
+      padding: 13px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 14.5px;
+      line-height: 1.45;
+    }
+
+    th { background: #f1f5f9; font-weight: 700; color: var(--text-main); }
+    th.highlight-col { background: var(--blue-soft); color: var(--blue); }
+    td.highlight-col { background: #f8fbff; font-weight: 500; }
+    th.highlight-violet { background: var(--violet-soft); color: var(--violet); }
+    td.highlight-violet { background: #faf8ff; font-weight: 500; }
+    tr:last-child td { border-bottom: none; }
+
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.6px;
+      line-height: 1.48;
+      padding: 13px 15px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #94a3b8; }
+    .err { color: #fda4af; font-weight: 600; }
+    .at { color: #fca5a5; font-weight: 600; }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.87em;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Desktop Window Mockups */
+    .win {
+      background: #1e1e2e;
+      border-radius: 12px;
+      border: 1px solid #313244;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .win-light {
+      background: #ffffff;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .win-bar {
+      background: #181825;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #313244;
+    }
+
+    .win-bar-light {
+      background: #f1f5f9;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .dots { display: flex; gap: 6px; align-items: center; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .d-red { background: #f38ba8; }
+    .d-yel { background: #f9e2af; }
+    .d-grn { background: #a6e3a1; }
+
+    .win-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: #a6adc8;
+      font-weight: 600;
+    }
+
+    .win-title-light {
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    .tree {
+      padding: 13px 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      color: #cdd6f4;
+      line-height: 1.68;
+    }
+
+    .tree-folder { color: #89b4fa; font-weight: 600; }
+    .tree-file { color: #a6e3a1; }
+    .tree-new { color: #f9e2af; font-weight: 600; }
+
+    .nuget-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: #252538;
+      border: 1px solid #383852;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+
+    .nuget-name { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #f8fafc; font-weight: 600; }
+    .nuget-sub { font-size: 11.5px; color: #94a3b8; margin-top: 3px; }
+    .nuget-badge {
+      background: #064e3b;
+      color: #6ee7b7;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    /* Swagger UI */
+    .swagger-header {
+      background: #1b1b1b;
+      color: #89bf04;
+      padding: 7px 16px;
+      font-weight: 800;
+      font-size: 13.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .swagger-box {
+      border: 1px solid #49cc90;
+      background: #e8f8f0;
+      border-radius: 8px;
+      margin: 10px 14px;
+      overflow: hidden;
+    }
+
+    .swagger-box-err {
+      border: 1px solid #f43f5e;
+      background: #fff1f2;
+      border-radius: 8px;
+      margin: 10px 14px;
+      overflow: hidden;
+    }
+
+    .swagger-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      background: #daf3e6;
+      border-bottom: 1px solid #49cc90;
+    }
+
+    .swagger-bar-err {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      background: #ffe4e6;
+      border-bottom: 1px solid #fda4af;
+    }
+
+    .sw-post {
+      background: #49cc90;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11.5px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-right: 8px;
+    }
+
+    .stack-list { display: flex; flex-direction: column; gap: 12px; }
+    .stack-item {
+      display: flex; align-items: flex-start; gap: 15px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 18px;
+    }
+    .num-badge {
+      width: 30px; height: 30px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; flex-shrink: 0;
+    }
+    .nb-green { background: var(--green-soft); color: var(--green); }
+    .nb-rose { background: var(--rose-soft); color: var(--rose); }
+    .nb-blue { background: var(--blue-soft); color: var(--blue); }
+    .nb-violet { background: var(--violet-soft); color: var(--violet); }
+
+    .step-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .step-box {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    .teaser-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
+      border: 1px solid #c7d2fe; border-radius: 16px;
+      padding: 28px 34px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .teaser-badge {
+      display: inline-block; align-self: flex-start;
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      color: #fff; font-size: 13px; font-weight: 700;
+      padding: 6px 14px; border-radius: 999px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; padding: 40px 56px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 22</span>
+      <span>DTOs &amp; Validation trong ASP.NET Core Web API — Slides 2–16</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 16</span>
+      <button id="btnNext">Sau →</button>
+      <button id="btnMode">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage" id="stage">
+
+    <!-- SLIDE 2 -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 16</span></div>
+      <div class="slide-body">
+        <h1>Vì sao KHÔNG nên dùng thẳng Entity ra ngoài API?</h1>
+        <div class="grid-3" style="margin-bottom: 16px;">
+          <div class="card accent-top-rose">
+            <div>
+              <div class="card-title">1. Lộ dữ liệu nhạy cảm</div>
+              <p class="card-text" style="margin-bottom:10px;">Trả thẳng Entity vô tình gửi cả các cột nội bộ về trình duyệt.</p>
+            </div>
+            <pre style="font-size:11.8px; padding:10px 12px;">{
+  <span class="str">"name"</span>: <span class="str">"Bàn phím"</span>,
+  <span class="err">"importPrice"</span>: 650000,
+  <span class="err">"passwordHash"</span>: <span class="str">"$2a$..."</span>
+}</pre>
+          </div>
+          <div class="card accent-top-amber">
+            <div>
+              <div class="card-title">2. Lỗ hổng Overposting</div>
+              <p class="card-text" style="margin-bottom:10px;">Client gửi lén các trường nhạy cảm để ghi đè vào Database.</p>
+            </div>
+            <pre style="font-size:11.8px; padding:10px 12px;">{
+  <span class="str">"name"</span>: <span class="str">"Khách mới"</span>,
+  <span class="err">"id"</span>: 999,
+  <span class="err">"isAdmin"</span>: <span class="kw">true</span>
+}</pre>
+          </div>
+          <div class="card accent-top-violet">
+            <div>
+              <div class="card-title">3. Trói chặt DB &amp; API</div>
+              <p class="card-text" style="margin-bottom:10px;">Đổi tên 1 cột trong SQL là vỡ API, hoặc dính vòng lặp JSON.</p>
+            </div>
+            <pre style="font-size:11.8px; padding:10px 12px;"><span class="cm">// Lỗi vòng lặp quan hệ:</span>
+Category → Products
+  → Category → <span class="err">Cycle!</span></pre>
+          </div>
+        </div>
+        <div class="callout-rose">⚠️ Nguyên tắc bảo mật: Entity phản ánh bảng trong Database — đừng bao giờ phơi bày trực tiếp ra ngoài API!</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 16</span></div>
+      <div class="slide-body">
+        <h1>DTO (Data Transfer Object) là gì?</h1>
+        <ul class="lead-list">
+          <li>Là <strong>class C# trung gian</strong> chỉ chứa đúng các thuộc tính cần <strong>nhận vào</strong> hoặc <strong>trả ra</strong> qua API.</li>
+          <li>Tách biệt hoàn toàn lớp giao tiếp bên ngoài (Client) khỏi cấu trúc lưu trữ trong Database (Entity).</li>
+        </ul>
+        <div class="flow-row">
+          <div class="flow-node" style="border-top: 4px solid var(--green);">
+            <div class="flow-icon" style="background: var(--green-soft); color: var(--green);">IN</div>
+            <div class="card-title" style="justify-content:center;">Request DTO</div>
+            <div class="card-text">Chỉ nhận <code class="inline">Name</code>, <code class="inline">Price</code> từ Client gửi lên</div>
+          </div>
+          <div><span class="pill-gradient">Map →</span></div>
+          <div class="flow-node" style="border-top: 4px solid var(--blue);">
+            <div class="flow-icon" style="background: var(--blue-soft); color: var(--blue);">DB</div>
+            <div class="card-title" style="justify-content:center;">Product Entity</div>
+            <div class="card-text">Lưu DB kèm <code class="inline">Id</code>, <code class="inline">ImportPrice</code>, <code class="inline">CreatedAt</code></div>
+          </div>
+          <div><span class="pill-gradient">Map →</span></div>
+          <div class="flow-node" style="border-top: 4px solid var(--violet);">
+            <div class="flow-icon" style="background: var(--violet-soft); color: var(--violet);">OUT</div>
+            <div class="card-title" style="justify-content:center;">Response DTO</div>
+            <div class="card-text">Chỉ trả <code class="inline">Id</code>, <code class="inline">Name</code>, <code class="inline">Price</code> sạch về Client</div>
+          </div>
+        </div>
+        <div class="callout">💡 Quy tắc vàng: Entity ở lại với Database — DTO đi ra ngoài giao tiếp với Client.</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 16</span></div>
+      <div class="slide-body">
+        <h1>Phân biệt Entity vs Request DTO vs Response DTO</h1>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 19%;">Tiêu chí</th>
+              <th style="width: 27%;">Entity (<code class="inline">Models/</code>)</th>
+              <th class="highlight-col" style="width: 27%;">Request DTO (Đầu vào)</th>
+              <th class="highlight-violet" style="width: 27%;">Response DTO (Đầu ra)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Mục đích</strong></td>
+              <td>Đại diện bảng SQL Server</td>
+              <td class="highlight-col">Nhận input từ Client (<code class="inline">POST</code>/<code class="inline">PUT</code>)</td>
+              <td class="highlight-violet">Trả dữ liệu sạch về Client (<code class="inline">GET</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Cột nhạy cảm?</strong></td>
+              <td>Có (<code class="inline">ImportPrice</code>, <code class="inline">PasswordHash</code>)</td>
+              <td class="highlight-col">Không (Chặn Overposting)</td>
+              <td class="highlight-violet">Không (Che giấu thông tin mật)</td>
+            </tr>
+            <tr>
+              <td><strong>Có trường <code class="inline">Id</code>?</strong></td>
+              <td>Có (Khóa chính DB tự tăng)</td>
+              <td class="highlight-col">Không khi tạo mới (<code class="inline">CreateDto</code>)</td>
+              <td class="highlight-violet">Có (<code class="inline">Id</code> để hiển thị &amp; gọi tiếp)</td>
+            </tr>
+            <tr>
+              <td><strong>Ví dụ <code class="inline">Product</code></strong></td>
+              <td><code class="inline">Id, Name, Price, ImportPrice</code></td>
+              <td class="highlight-col"><code class="inline">Name, Price</code></td>
+              <td class="highlight-violet"><code class="inline">Id, Name, Price</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 5 (DESKTOP MOCKUP: VS Solution Explorer & DTO Code) -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 16</span></div>
+      <div class="slide-body">
+        <h1>Tổ chức thư mục DTOs trong Visual Studio</h1>
+        <div class="grid-2" style="grid-template-columns: 0.9fr 1.35fr;">
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Solution Explorer — ShopApi</span>
+            </div>
+            <div class="tree">
+              <div>📁 <span class="tree-folder">ShopApi</span></div>
+              <div>&nbsp;&nbsp;├── 📁 <span class="tree-folder">Controllers</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;└── 📄 <span class="tree-file">ProductsController.cs</span></div>
+              <div>&nbsp;&nbsp;├── 📁 <span class="tree-new">DTOs</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;├── 📄 <span class="tree-new">CreateProductDto.cs</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;├── 📄 <span class="tree-new">UpdateProductDto.cs</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;└── 📄 <span class="tree-new">ProductResponseDto.cs</span></div>
+              <div>&nbsp;&nbsp;├── 📁 <span class="tree-new">Validators</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;└── 📄 <span class="tree-new">CreateProductValidator.cs</span></div>
+              <div>&nbsp;&nbsp;├── 📁 <span class="tree-folder">Data</span> → <span class="tree-file">AppDbContext.cs</span></div>
+              <div>&nbsp;&nbsp;└── 📁 <span class="tree-folder">Models</span> → <span class="tree-file">Product.cs</span></div>
+            </div>
+          </div>
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">CreateProductDto.cs &amp; ProductResponseDto.cs</span>
+            </div>
+            <pre style="flex:1; border-radius:0; font-size:12.8px;"><span class="cm">// 1. Request DTO: Không có Id &amp; ImportPrice</span>
+<span class="kw">public class</span> <span class="ty">CreateProductDto</span>
+{
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; } = <span class="str">""</span>;
+    <span class="kw">public decimal</span> Price { <span class="kw">get</span>; <span class="kw">set</span>; }
+}
+
+<span class="cm">// 2. Response DTO: Chỉ trả những gì Client cần</span>
+<span class="kw">public class</span> <span class="ty">ProductResponseDto</span>
+{
+    <span class="kw">public int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; }
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; } = <span class="str">""</span>;
+    <span class="kw">public decimal</span> Price { <span class="kw">get</span>; <span class="kw">set</span>; }
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 16</span></div>
+      <div class="slide-body">
+        <h1>Mapping giữa DTO và Entity như thế nào?</h1>
+        <div class="grid-2" style="grid-template-columns: 0.95fr 1.25fr; align-items: stretch;">
+          <div class="stack-list">
+            <div class="card accent-top-green" style="flex:1;">
+              <div class="card-title">1. Manual Mapping (Khuyên dùng)</div>
+              <p class="card-text">Gán trực tiếp hoặc viết <strong>Extension Method</strong> (<code class="inline">ToResponseDto()</code>). Minh bạch, hiệu năng cao nhất, dễ debug và kiểm soát lỗi biên dịch ngay lập tức.</p>
+            </div>
+            <div class="card accent-top-blue" style="flex:1;">
+              <div class="card-title">2. AutoMapper / Mapster</div>
+              <p class="card-text">Dùng khi dự án rất lớn có hàng trăm DTO lặp lại. Tuy nhiên cần cẩn thận lỗi runtime nếu map sai tên thuộc tính.</p>
+            </div>
+          </div>
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Mappings/ProductMappings.cs</span>
+            </div>
+            <pre style="flex:1; border-radius:0; font-size:12.6px; line-height:1.55;"><span class="kw">public static class</span> <span class="ty">ProductMappings</span>
+{
+    <span class="cm">// Request DTO → Entity (để lưu SQL)</span>
+    <span class="kw">public static</span> <span class="ty">Product</span> <span class="fn">ToEntity</span>(<span class="kw">this</span> <span class="ty">CreateProductDto</span> dto)
+        =&gt; <span class="kw">new</span>()
+        {
+            Name = dto.Name.<span class="fn">Trim</span>(),
+            Price = dto.Price
+        };
+
+    <span class="cm">// Entity → Response DTO (để trả Client)</span>
+    <span class="kw">public static</span> <span class="ty">ProductResponseDto</span> <span class="fn">ToResponseDto</span>(<span class="kw">this</span> <span class="ty">Product</span> p)
+        =&gt; <span class="kw">new</span>()
+        {
+            Id = p.Id,
+            Name = p.Name,
+            Price = p.Price
+        };
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7 -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 16</span></div>
+      <div class="slide-body">
+        <h1>Validation: Đừng bao giờ tin dữ liệu từ Client</h1>
+        <ul class="lead-list">
+          <li>Client có thể gửi tên rỗng <code class="inline">""</code>, giá âm <code class="inline">-50000</code>, hoặc chuỗi dài 10.000 ký tự.</li>
+          <li>Frontend có kiểm tra kỹ đến đâu vẫn dễ dàng bị qua mặt bằng <strong>Swagger, Postman hay cURL</strong>.</li>
+        </ul>
+        <div class="flow-row">
+          <div class="flow-node" style="border-top: 4px solid var(--amber);">
+            <div class="flow-icon" style="background: var(--amber-soft); color: var(--amber);">UI</div>
+            <div class="card-title" style="justify-content:center;">1. Frontend Form</div>
+            <div class="card-text">Giúp trải nghiệm mượt — nhưng dễ bị bỏ qua</div>
+          </div>
+          <div><span class="pill-gradient">→</span></div>
+          <div class="flow-node" style="border-top: 4px solid var(--blue); background: #f8fbff;">
+            <div class="flow-icon" style="background: var(--blue-soft); color: var(--blue);">API</div>
+            <div class="card-title" style="justify-content:center;">2. Backend Validation</div>
+            <div class="card-text">Chốt chặn <strong>bắt buộc</strong> — sai trả <code class="inline">400 Bad Request</code></div>
+          </div>
+          <div><span class="pill-gradient">→</span></div>
+          <div class="flow-node" style="border-top: 4px solid var(--violet);">
+            <div class="flow-icon" style="background: var(--violet-soft); color: var(--violet);">SQL</div>
+            <div class="card-title" style="justify-content:center;">3. DB Constraints</div>
+            <div class="card-text">Lớp bảo vệ cuối (<code class="inline">NOT NULL</code>, <code class="inline">UNIQUE</code>)</div>
+          </div>
+        </div>
+        <div class="callout">🛡️ Chặn dữ liệu rác ngay tại tầng Backend trước khi gọi <code class="inline">SaveChangesAsync()</code>.</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8 (DESKTOP MOCKUP: Data Annotations Code) -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 16</span></div>
+      <div class="slide-body">
+        <h1>Cách 1: Data Annotations (Có sẵn trong .NET)</h1>
+        <div class="grid-2" style="grid-template-columns: 1.32fr 0.92fr; align-items: stretch;">
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">DTOs/CreateProductDto.cs</span>
+            </div>
+            <pre style="flex:1; border-radius:0; font-size:12.4px; line-height:1.52;"><span class="kw">using</span> System.ComponentModel.DataAnnotations;
+
+<span class="kw">public class</span> <span class="ty">CreateProductDto</span>
+{
+    [<span class="at">Required</span>(ErrorMessage = <span class="str">"Tên không được trống"</span>)]
+    [<span class="at">StringLength</span>(100, MinimumLength = 3,
+        ErrorMessage = <span class="str">"Tên phải từ 3–100 ký tự"</span>)]
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; } = <span class="str">""</span>;
+
+    [<span class="at">Range</span>(1000, 100_000_000,
+        ErrorMessage = <span class="str">"Giá từ 1.000 đến 100.000.000"</span>)]
+    <span class="kw">public decimal</span> Price { <span class="kw">get</span>; <span class="kw">set</span>; }
+}</pre>
+          </div>
+          <div class="stack-list" style="gap: 10px;">
+            <div class="card" style="padding:12px 15px;">
+              <div class="card-title" style="font-size:15px; margin-bottom:3px;"><code class="inline">[Required]</code></div>
+              <div class="card-text" style="font-size:13.5px;">Bắt buộc nhập, chặn giá trị null hoặc chuỗi rỗng.</div>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <div class="card-title" style="font-size:15px; margin-bottom:3px;"><code class="inline">[StringLength]</code></div>
+              <div class="card-text" style="font-size:13.5px;">Giới hạn số ký tự tối thiểu &amp; tối đa cho chuỗi.</div>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <div class="card-title" style="font-size:15px; margin-bottom:3px;"><code class="inline">[Range(min, max)]</code></div>
+              <div class="card-text" style="font-size:13.5px;">Ép giá trị số nằm trong khoảng an toàn.</div>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <div class="card-title" style="font-size:15px; margin-bottom:3px;"><code class="inline">[EmailAddress]</code> / <code class="inline">[Phone]</code></div>
+              <div class="card-text" style="font-size:13.5px;">Kiểm tra định dạng email, số điện thoại có sẵn.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9 (DESKTOP MOCKUP: Swagger UI 400 Bad Request) -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 16</span></div>
+      <div class="slide-body">
+        <h1>Tự động chặn lỗi 400 nhờ <code class="inline">[ApiController]</code></h1>
+        <div class="callout" style="margin-bottom: 12px; padding: 10px 16px;">
+          ⚡ Khi gắn <code class="inline">[ApiController]</code> trên Controller, ASP.NET Core <strong>tự động validate</strong> và trả về HTTP 400 — không cần viết <code class="inline">if (!ModelState.IsValid)</code>!
+        </div>
+        <div class="win-light">
+          <div class="win-bar-light">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title-light">🌐 https://localhost:7142/swagger/index.html</span>
+          </div>
+          <div class="swagger-header">
+            <span>Swagger UI — ShopApi v1</span>
+            <span style="color:#cbd5e1; font-size:12px;">Auto Validation Response</span>
+          </div>
+          <div class="swagger-box-err">
+            <div class="swagger-bar-err">
+              <div><span class="sw-post">POST</span><strong style="font-family:'JetBrains Mono',monospace; font-size:13px;">/api/Products</strong></div>
+              <span style="background:#e11d48; color:#fff; font-size:11.5px; font-weight:700; padding:4px 11px; border-radius:4px;">400 Bad Request ✕</span>
+            </div>
+            <div class="grid-2" style="padding:11px 13px; gap:14px; grid-template-columns: 0.78fr 1.22fr;">
+              <div>
+                <div style="font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Request body (Dữ liệu rác)</div>
+                <pre style="font-size:12px; padding:10px 12px;">{
+  <span class="str">"name"</span>: <span class="err">""</span>,
+  <span class="str">"price"</span>: <span class="err">-5000</span>
+}</pre>
+              </div>
+              <div>
+                <div style="font-size:12px; font-weight:700; margin-bottom:6px; color:#e11d48;">Server response — Code: 400 Bad Request</div>
+                <pre style="font-size:11.8px; padding:10px 12px;">{
+  <span class="str">"title"</span>: <span class="str">"One or more validation errors occurred."</span>,
+  <span class="str">"status"</span>: 400,
+  <span class="str">"errors"</span>: {
+    <span class="err">"Name"</span>: [<span class="str">"Tên không được trống"</span>],
+    <span class="err">"Price"</span>: [<span class="str">"Giá từ 1.000 đến 100.000.000"</span>]
+  }
+}</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10 (DESKTOP MOCKUP: NuGet FluentValidation) -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 16</span></div>
+      <div class="slide-body">
+        <h1>Cách 2: FluentValidation (Chuẩn dự án thực tế)</h1>
+        <div class="grid-2" style="align-items: stretch;">
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">NuGet Package Manager</span>
+            </div>
+            <div style="padding: 16px;">
+              <div class="nuget-row">
+                <div>
+                  <div class="nuget-name">FluentValidation</div>
+                  <div class="nuget-sub">Viết rule kiểm tra dữ liệu bằng cú pháp Fluent C#</div>
+                </div>
+                <span class="nuget-badge">Installed ✓</span>
+              </div>
+              <div class="nuget-row" style="margin-bottom:0;">
+                <div>
+                  <div class="nuget-name">FluentValidation.DependencyInjectionExtensions</div>
+                  <div class="nuget-sub">Tự động quét &amp; đăng ký mọi Validator vào DI</div>
+                </div>
+                <span class="nuget-badge">Installed ✓</span>
+              </div>
+            </div>
+          </div>
+          <div class="stack-list" style="gap: 11px;">
+            <div class="stack-item" style="padding: 12px 15px;">
+              <span class="num-badge nb-violet">1</span>
+              <div>
+                <div class="card-title" style="font-size:15.5px; margin-bottom:3px;">Giữ DTO sạch tinh tươm</div>
+                <div class="card-text" style="font-size:13.8px;">Tách riêng luật kiểm tra sang file Validator (chuẩn Single Responsibility).</div>
+              </div>
+            </div>
+            <div class="stack-item" style="padding: 12px 15px;">
+              <span class="num-badge nb-violet">2</span>
+              <div>
+                <div class="card-title" style="font-size:15.5px; margin-bottom:3px;">Hỗ trợ rule chéo &amp; kiểm tra DB</div>
+                <div class="card-text" style="font-size:13.8px;">Viết điều kiện <code class="inline">.When()</code> giữa 2 trường hoặc <code class="inline">.MustAsync()</code> kiểm tra trùng tên.</div>
+              </div>
+            </div>
+            <div class="stack-item" style="padding: 12px 15px;">
+              <span class="num-badge nb-violet">3</span>
+              <div>
+                <div class="card-title" style="font-size:15.5px; margin-bottom:3px;">Cực kỳ dễ viết Unit Test</div>
+                <div class="card-text" style="font-size:13.8px;">Test từng Validator độc lập mà không cần khởi động toàn bộ Web API.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11 (DESKTOP MOCKUP: FluentValidation Code & DI) -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 16</span></div>
+      <div class="slide-body">
+        <h1>Viết <code class="inline">CreateProductValidator</code> &amp; Đăng ký DI</h1>
+        <div class="grid-2" style="grid-template-columns: 1.25fr 1fr; align-items: stretch;">
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Validators/CreateProductValidator.cs</span>
+            </div>
+            <pre style="flex:1; border-radius:0; font-size:12.2px; line-height:1.5;"><span class="kw">using</span> FluentValidation;
+
+<span class="kw">public class</span> <span class="ty">CreateProductValidator</span>
+    : <span class="ty">AbstractValidator</span>&lt;<span class="ty">CreateProductDto</span>&gt;
+{
+    <span class="kw">public</span> <span class="fn">CreateProductValidator</span>()
+    {
+        <span class="fn">RuleFor</span>(x =&gt; x.Name)
+            .<span class="fn">NotEmpty</span>().<span class="fn">WithMessage</span>(<span class="str">"Tên không được trống"</span>)
+            .<span class="fn">Length</span>(3, 100);
+
+        <span class="fn">RuleFor</span>(x =&gt; x.Price)
+            .<span class="fn">GreaterThan</span>(0).<span class="fn">WithMessage</span>(<span class="str">"Giá phải lớn hơn 0"</span>);
+
+        <span class="fn">RuleFor</span>(x =&gt; x.DiscountPrice)
+            .<span class="fn">LessThan</span>(x =&gt; x.Price)
+            .<span class="fn">When</span>(x =&gt; x.DiscountPrice.HasValue);
+    }
+}</pre>
+          </div>
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Program.cs (Đăng ký DI)</span>
+            </div>
+            <pre style="flex:1; border-radius:0; font-size:12.2px; line-height:1.55;"><span class="cm">// Tự đăng ký toàn bộ Validators</span>
+builder.Services
+    .<span class="fn">AddValidatorsFromAssemblyContaining</span>&lt;<span class="ty">Program</span>&gt;();
+
+<span class="cm">// ─────────────────────────────</span>
+<span class="cm">// Gọi kiểm tra trong Controller:</span>
+<span class="kw">var</span> check = <span class="kw">await</span> validator.<span class="fn">ValidateAsync</span>(dto);
+<span class="kw">if</span> (!check.IsValid)
+{
+    <span class="kw">return</span> <span class="fn">ValidationProblem</span>(
+        check.<span class="fn">ToDictionary</span>()
+    );
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12 -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 16</span></div>
+      <div class="slide-body">
+        <h1>Data Annotations vs FluentValidation: Chọn cái nào?</h1>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 22%;">Tiêu chí</th>
+              <th style="width: 38%;">Data Annotations (Built-in)</th>
+              <th class="highlight-violet" style="width: 40%;">FluentValidation (Thư viện ngoài)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Cài đặt</strong></td>
+              <td>Có sẵn trong .NET, không cần NuGet</td>
+              <td class="highlight-violet">Cài gói <code class="inline">FluentValidation</code> qua NuGet</td>
+            </tr>
+            <tr>
+              <td><strong>Độ sạch của DTO</strong></td>
+              <td>Dễ bị rối khi gắn nhiều <code class="inline">[Attribute]</code></td>
+              <td class="highlight-violet">DTO sạch hoàn toàn, tách file Validator riêng</td>
+            </tr>
+            <tr>
+              <td><strong>Rule chéo / Phức tạp</strong></td>
+              <td>Hạn chế, khó viết điều kiện lồng nhau</td>
+              <td class="highlight-violet">Rất mạnh (<code class="inline">.When()</code>, <code class="inline">.LessThan()</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Kiểm tra Database</strong></td>
+              <td>Không hỗ trợ <code class="inline">async</code> trực tiếp</td>
+              <td class="highlight-violet">Hỗ trợ <code class="inline">MustAsync</code> / <code class="inline">ValidateAsync</code> mượt</td>
+            </tr>
+            <tr>
+              <td><strong>Khi nào chọn?</strong></td>
+              <td>API nhỏ, CRUD đơn giản, làm nhanh</td>
+              <td class="highlight-violet">Dự án thực tế vừa &amp; lớn, Clean Architecture</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 13 (DESKTOP MOCKUP: End-to-End Controller + Swagger 201 Created) -->
+    <section class="slide" data-num="13">
+      <div class="slide-header"><span class="slide-num">13 / 16</span></div>
+      <div class="slide-body">
+        <h1>Ghép hoàn chỉnh trong <code class="inline">ProductsController.cs</code></h1>
+        <div class="grid-2" style="grid-template-columns: 1.25fr 0.95fr; align-items: stretch;">
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Controllers/ProductsController.cs</span>
+            </div>
+            <pre style="flex:1; border-radius:0; font-size:12px; line-height:1.5;">[<span class="at">HttpPost</span>]
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">Create</span>(
+    <span class="ty">CreateProductDto</span> dto,
+    <span class="ty">IValidator</span>&lt;<span class="ty">CreateProductDto</span>&gt; validator)
+{
+    <span class="cm">// 1. Validate dữ liệu đầu vào</span>
+    <span class="kw">var</span> check = <span class="kw">await</span> validator.<span class="fn">ValidateAsync</span>(dto);
+    <span class="kw">if</span> (!check.IsValid)
+        <span class="kw">return</span> <span class="fn">ValidationProblem</span>(check.<span class="fn">ToDictionary</span>());
+
+    <span class="cm">// 2. Map sang Entity &amp; lưu SQL Server</span>
+    <span class="kw">var</span> product = dto.<span class="fn">ToEntity</span>();
+    _context.Products.<span class="fn">Add</span>(product);
+    <span class="kw">await</span> _context.<span class="fn">SaveChangesAsync</span>();
+
+    <span class="cm">// 3. Trả về Response DTO sạch sẽ</span>
+    <span class="kw">return</span> <span class="fn">CreatedAtAction</span>(<span class="kw">nameof</span>(GetById),
+        <span class="kw">new</span> { id = product.Id }, product.<span class="fn">ToResponseDto</span>());
+}</pre>
+          </div>
+          <div class="win-light">
+            <div class="win-bar-light">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title-light">🌐 Swagger UI — Output sạch</span>
+            </div>
+            <div class="swagger-header">
+              <span>ShopApi v1</span>
+              <span style="color:#6ee7b7; font-size:12px;">201 Created ✓</span>
+            </div>
+            <div class="swagger-box" style="margin:14px;">
+              <div class="swagger-bar">
+                <div><span class="sw-post">POST</span><strong style="font-family:'JetBrains Mono',monospace; font-size:12.5px;">/api/Products</strong></div>
+              </div>
+              <div style="padding:14px; display:flex; flex-direction:column; gap:8px;">
+                <div style="font-size:12px; font-weight:700; color:#059669;">Response DTO (Ẩn hoàn toàn ImportPrice):</div>
+                <pre style="font-size:12.2px; padding:12px 14px;">{
+  <span class="str">"id"</span>: 1,
+  <span class="str">"name"</span>: <span class="str">"Bàn phím cơ"</span>,
+  <span class="str">"price"</span>: 1500000
+}</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 14 -->
+    <section class="slide" data-num="14">
+      <div class="slide-header"><span class="slide-num">14 / 16</span></div>
+      <div class="slide-body">
+        <h1>3 lỗi phổ biến cần tránh khi dùng DTO &amp; Validation</h1>
+        <div class="stack-list">
+          <div class="stack-item">
+            <span class="num-badge nb-rose">!</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Dùng chung 1 class DTO cho cả Request và Response</div>
+              <div class="card-text"><code class="inline">CreateDto</code> không nên có <code class="inline">Id</code> (tránh Client truyền bừa), còn <code class="inline">ResponseDto</code> cần <code class="inline">Id</code> và phải ẩn thông tin mật.</div>
+            </div>
+          </div>
+          <div class="stack-item">
+            <span class="num-badge nb-rose">!</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Quên <code class="inline">[ApiController]</code> hoặc quên gọi <code class="inline">ValidateAsync()</code></div>
+              <div class="card-text">Gắn đầy đủ rule nhưng không kích hoạt kiểm tra khiến dữ liệu rác vẫn lọt thẳng xuống Database.</div>
+            </div>
+          </div>
+          <div class="stack-item">
+            <span class="num-badge nb-rose">!</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Kéo nguyên Entity rồi mới Map khi <code class="inline">GET</code> danh sách</div>
+              <div class="card-text">Hãy dùng <code class="inline">.Select(p =&gt; new ProductResponseDto { ... })</code> ngay trong LINQ để SQL Server chỉ đọc đúng cột cần thiết.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 15 -->
+    <section class="slide" data-num="15">
+      <div class="slide-header"><span class="slide-num">15 / 16</span></div>
+      <div class="slide-body">
+        <h1>Tổng kết Topic 22: 4 nguyên tắc bảo vệ API</h1>
+        <div class="step-grid">
+          <div class="step-box accent-top-blue">
+            <span class="num-badge nb-blue">1</span>
+            <div class="card-title" style="font-size:16.5px;">Tách DTO rõ ràng</div>
+            <p class="card-text" style="font-size:14px;">Chia riêng <code class="inline">RequestDto</code> và <code class="inline">ResponseDto</code>, giữ Entity kín trong tầng DB.</p>
+          </div>
+          <div class="step-box accent-top-green">
+            <span class="num-badge nb-green">2</span>
+            <div class="card-title" style="font-size:16.5px;">Mapping minh bạch</div>
+            <p class="card-text" style="font-size:14px;">Dùng Manual / Extension Method để kiểm soát từng thuộc tính vào/ra.</p>
+          </div>
+          <div class="step-box accent-top-violet">
+            <span class="num-badge nb-violet">3</span>
+            <div class="card-title" style="font-size:16.5px;">Chặn rác từ cửa</div>
+            <p class="card-text" style="font-size:14px;">Chọn <code class="inline">Data Annotations</code> cho rule đơn giản hoặc <code class="inline">FluentValidation</code> cho dự án lớn.</p>
+          </div>
+          <div class="step-box accent-top-cyan">
+            <span class="num-badge nb-blue">4</span>
+            <div class="card-title" style="font-size:16.5px;">Tối ưu &amp; Chuẩn HTTP</div>
+            <p class="card-text" style="font-size:14px;">Chiếu <code class="inline">.Select()</code> khi <code class="inline">GET</code> và trả <code class="inline">400 Bad Request</code> khi sai input.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 16 -->
+    <section class="slide" data-num="16">
+      <div class="slide-header"><span class="slide-num">16 / 16</span></div>
+      <div class="slide-body">
+        <h1>Hẹn gặp ở Topic 23! 🚀</h1>
+        <div class="teaser-card">
+          <span class="teaser-badge">TIẾP THEO TRÊN KÊNH</span>
+          <p style="font-size:19.5px; font-weight:600; color:var(--text-main); line-height:1.45;">
+            “API đã tách DTO và chặn dữ liệu rác chuẩn chỉnh! Nhưng <code class="inline">ProductsController</code> hiện đang vừa nhận DTO, vừa validate, vừa gọi thẳng <code class="inline">AppDbContext</code> — làm sao để Controller mỏng và dễ test hơn?”
+          </p>
+          <div style="font-size:23.5px; font-weight:800; color:var(--blue);">
+            Topic 23: Dependency Injection &amp; Repository / Service Pattern
+          </div>
+          <p class="card-text" style="font-size:16px;">
+            Tách tầng xử lý nghiệp vụ và truy cập dữ liệu chuẩn kỹ sư Backend .NET! Nhấn Follow để không bỏ lỡ nhé.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 16`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Chế độ từng slide' : 'Xem tất cả';
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        if (current < slides.length - 1) { current++; render(); }
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (current > 0) { current--; render(); }
+      }
+    });
+
+    const exportParam = new URLSearchParams(window.location.search).get('export');
+    if (exportParam) {
+      const idx = slides.findIndex(s => parseInt(s.dataset.num, 10) === parseInt(exportParam, 10));
+      if (idx >= 0) current = idx;
+      document.body.classList.add('export-mode');
+    }
+
+    render();
+  </script>
+</body>
+</html>

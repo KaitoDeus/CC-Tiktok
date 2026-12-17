@@ -1,0 +1,12 @@
+Topic 25 — Authentication & Authorization với JWT trong ASP.NET Core (.NET 8+) 🔐
+
+API chạy được rồi, nhưng làm sao biết ai đang gọi và chặn người không có quyền? Vuốt từng ảnh để nắm trọn luồng JWT từ A–Z:
+• Slide 02–03: Phân biệt 401 vs 403 & giải phẫu 3 phần Header.Payload.Signature
+• Slide 04–05: Cài NuGet, bảo mật Jwt:Key & hash password chuẩn với BCrypt
+• Slide 06–07: Tự viết JwtTokenService & thứ tự vàng Middleware trong Program.cs
+• Slide 08–10: Dùng [Authorize(Roles = "Admin")], tích hợp ổ khóa Swagger & test 401/403/200
+• Slide 11–12: Cơ chế Access + Refresh Token, 3 lỗi kinh điển & nhá hàng Topic 26
+
+Lưu lại bộ slide để tra cứu khi làm dự án .NET và Follow @kaitodeus để đón xem Topic 26 nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #webapi #jwt #authentication #authorization #backend #laptrinh #coding #vibecoding

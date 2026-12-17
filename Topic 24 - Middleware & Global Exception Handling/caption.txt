@@ -1,0 +1,12 @@
+Topic 24 — Middleware & Global Exception Handling trong ASP.NET Core (.NET 8+) ⚡
+
+Đừng lặp lại try-catch trong từng Controller nữa! Vuốt từng ảnh để nắm trọn luồng tự học nhanh từ A–Z:
+• Slide 02–04: Cơ chế đường ống 2 chiều & Thứ tự vàng Middleware trong Program.cs
+• Slide 05: Tự viết RequestTimingMiddleware đo tốc độ API
+• Slide 06–07: Chuẩn hóa JSON lỗi ProblemDetails (RFC 9457) & Custom Exceptions
+• Slide 08–11: Triển khai IExceptionHandler (.NET 8+), truy vết traceId & test Swagger 409
+• Slide 12: 3 sai lầm cần né + nhá hàng Topic 25 (JWT Authentication)
+
+Lưu lại bộ slide để tra cứu khi làm dự án .NET và Follow @kaitodeus để đón xem Topic 25 nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #webapi #middleware #exceptionhandling #problemdetails #backend #laptrinh #coding #vibecoding

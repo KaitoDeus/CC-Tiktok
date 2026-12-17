@@ -1,0 +1,35 @@
+Topic 23 - Dependency Injection & Repository / Service Pattern trong ASP.NET Core Web API (Tách Controller siêu mỏng & dễ Test)
+
+Slide 1: Đừng nhét cả câu lệnh SQL, kiểm tra dữ liệu lẫn logic tính toán vào chung 1 Controller nữa! Cùng làm chủ Dependency Injection, Repository & Service Pattern trong Topic 23 nhé.
+
+Slide 2: Nỗi đau "Fat Controller": Hàm dài hàng trăm dòng ôm cả HTTP + nghiệp vụ + SQL, lặp lại câu LINQ ở nhiều nơi và dính cứng vào AppDbContext khiến không thể viết Unit Test.
+
+Slide 3: Kiến trúc 3 tầng chuẩn: Controller (Lễ tân HTTP: nhận DTO, trả Status Code) → Service (Bộ não nghiệp vụ & Mapping DTO) → Repository (Thủ kho chỉ làm việc với AppDbContext & SQL).
+
+Slide 4: Dependency Injection (DI) khác gì từ khóa new? Thay vì tự new cứng nhắc bên trong, class chỉ khai báo Interface ở Constructor — DI Container của .NET sẽ tự tạo, tiêm vào và giải phóng bộ nhớ.
+
+Slide 5: 3 Vòng đời DI sống còn: AddTransient (tạo mới mỗi lần gọi), AddScoped (1 bản thể duy nhất cho mỗi HTTP Request — chuẩn cho Web API), AddSingleton (1 bản duy nhất suốt đời ứng dụng).
+
+Slide 6: Đối chiếu thực tế qua 2 HTTP Request: Transient đổi mã GUID liên tục; Scoped giữ chung 1 mã trong Request 1 rồi tạo mới ở Request 2; Singleton giữ chết 1 mã mãi mãi.
+
+Slide 7: Trong Visual Studio (ShopApi), thêm thư mục Services và Repositories theo cặp Interface + Class (IProductService / ProductService) để giảm phụ thuộc và dễ Mock khi Unit Test.
+
+Slide 8: Tầng Repository (IProductRepository & ProductRepository): Tiêm AppDbContext, tối ưu đọc với AsNoTracking(), lưu với SaveChangesAsync() và chỉ làm việc thuần với Entity.
+
+Slide 9: Tầng hợp đồng nghiệp vụ (IProductService): Nhận vào Request DTO và trả ra Response DTO, tạo bức tường chắn bảo vệ Controller khỏi cấu trúc bảng SQL bên dưới.
+
+Slide 10: Triển khai ProductService: Tiêm IProductRepository, gom gọn luật kinh doanh (chặn trùng tên sản phẩm qua ExistsByNameAsync), Map sang Entity lưu kho rồi trả Response DTO.
+
+Slide 11: Nối dây DI trong Program.cs với builder.Services.AddScoped<TInterface, TClass>(). Muốn đổi kho dữ liệu khác sau này chỉ cần sửa đúng 1 dòng tại đây!
+
+Slide 12: Thành quả ProductsController siêu mỏng: Không còn bóng dáng AppDbContext hay SQL, mỗi API chỉ vài dòng gọi IProductService và trả 200 OK / 201 Created sạch đẹp trên Swagger UI.
+
+Slide 13: Có DbContext rồi có bắt buộc thêm Repository? App CRUD nhỏ có thể cho Service gọi thẳng DbContext; dự án vừa & lớn, làm team hoặc cần Mock Unit Test / kết hợp Dapper thì tách IRepository cực đáng giá.
+
+Slide 14: Né 3 lỗi chí mạng: Captive Dependency (tiêm Scoped vào trong Singleton), quên đăng ký AddScoped trong Program.cs (lỗi 500), và trả thẳng IQueryable từ Repository ra ngoài.
+
+Slide 15: Tổng kết Topic 23: Tách 3 tầng rõ vai; Giao tiếp qua Interface & Constructor Injection; Chuẩn AddScoped cho luồng dữ liệu Web API; Tránh Captive Dependency.
+
+Slide 16: Khi ProductService quăng lỗi trùng tên hoặc sập kết nối SQL bất ngờ, chẳng lẽ hàm nào cũng viết try-catch thủ công? Đón xem Topic 24: Middleware & Global Exception Handling nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #webapi #dependencyinjection #repositorypattern #cleanarchitecture #backend #laptrinh #unittest #vibecoding

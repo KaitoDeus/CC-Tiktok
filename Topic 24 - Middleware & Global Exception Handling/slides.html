@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 24: Middleware &amp; Global Exception Handling (9:16 Full Carousel)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-canvas: #f7f8fa;
+      --bg-card: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --cyan: #0891b2;
+      --cyan-soft: #ecfeff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+      --code-bg: #1e293b;
+      --code-text: #e2e8f0;
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+    }
+
+    .toolbar > :not(button) { min-inline-size: 0; }
+
+    .toolbar-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toolbar-badge {
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--blue); border-color: var(--blue); }
+
+    .page-indicator {
+      font-size: 13px;
+      font-weight: 600;
+      color: #cbd5e1;
+      min-width: 66px;
+      text-align: center;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      /* Full-frame balanced mobile margins: Top 52px (78px), Right 54px (81px), Bottom 116px (174px), Left 40px (60px) */
+      padding: 52px 54px 116px 40px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .slide-num {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--blue);
+      background: var(--blue-soft);
+      border: 1px solid #bfdbfe;
+      padding: 6px 16px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 37px;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.15;
+      letter-spacing: -0.024em;
+      text-wrap: balance;
+    }
+
+    .subtitle {
+      font-size: 19px;
+      color: var(--text-muted);
+      line-height: 1.42;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    /* Reading Flow Cards */
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 19px 21px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+      min-inline-size: 0;
+    }
+
+    .step-card.grow { flex: 1; }
+
+    .step-card.accent-blue { border-left: 6px solid var(--blue); }
+    .step-card.accent-violet { border-left: 6px solid var(--violet); }
+    .step-card.accent-green { border-left: 6px solid var(--green); }
+    .step-card.accent-rose { border-left: 6px solid var(--rose); }
+    .step-card.accent-amber { border-left: 6px solid var(--amber); }
+    .step-card.accent-cyan { border-left: 6px solid var(--cyan); }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-inline-size: 0;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sb-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid #bfdbfe; }
+    .sb-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid #ddd6fe; }
+    .sb-green { background: var(--green-soft); color: var(--green); border: 1px solid #a7f3d0; }
+    .sb-rose { background: var(--rose-soft); color: var(--rose); border: 1px solid #fecdd3; }
+    .sb-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid #fde68a; }
+    .sb-cyan { background: var(--cyan-soft); color: var(--cyan); border: 1px solid #a5f3fc; }
+
+    .step-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.26;
+      text-wrap: balance;
+    }
+
+    .step-text {
+      font-size: 17px;
+      color: var(--text-body);
+      line-height: 1.48;
+      text-wrap: pretty;
+    }
+
+    .flow-down {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: -3px 0;
+      flex-shrink: 0;
+    }
+
+    .flow-arrow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #e2e8f0;
+      color: #1e293b;
+      font-size: 14.5px;
+      font-weight: 700;
+      padding: 6px 16px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+    }
+
+    .flow-arrow-pill.grad {
+      background: linear-gradient(135deg, #dbeafe, #ede9fe);
+      color: #1e3a8a;
+      border-color: #c7d2fe;
+    }
+
+    .mini-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .mini-grid-2 > * { min-inline-size: 0; }
+
+    .mini-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .mini-box.rose { background: var(--rose-soft); border-color: #fecdd3; }
+    .mini-box.amber { background: var(--amber-soft); border-color: #fde68a; }
+    .mini-box.green { background: var(--green-soft); border-color: #a7f3d0; }
+    .mini-box.blue { background: var(--blue-soft); border-color: #bfdbfe; }
+    .mini-box.violet { background: var(--violet-soft); border-color: #ddd6fe; }
+
+    .mini-title {
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.3;
+    }
+
+    .mini-desc {
+      font-size: 16px;
+      color: var(--text-body);
+      line-height: 1.46;
+      text-wrap: pretty;
+    }
+
+    /* Callouts */
+    .callout {
+      background: var(--blue-soft);
+      border-left: 6px solid var(--blue);
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-size: 17px;
+      font-weight: 600;
+      color: #1e3a8a;
+      line-height: 1.48;
+      text-wrap: pretty;
+      flex-shrink: 0;
+    }
+
+    .callout-green {
+      background: var(--green-soft);
+      border-left: 6px solid var(--green);
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-size: 17px;
+      font-weight: 600;
+      color: #065f46;
+      line-height: 1.48;
+      text-wrap: pretty;
+      flex-shrink: 0;
+    }
+
+    .callout-rose {
+      background: var(--rose-soft);
+      border-left: 6px solid var(--rose);
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-size: 17px;
+      font-weight: 600;
+      color: #881337;
+      line-height: 1.48;
+      text-wrap: pretty;
+      flex-shrink: 0;
+    }
+
+    /* Inline code & Code windows */
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 0.86em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .win {
+      background: #1e1e2e;
+      border-radius: 15px;
+      border: 1px solid #313244;
+      overflow: hidden;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    .win.grow { flex: 1; }
+
+    .win-light {
+      background: #ffffff;
+      border-radius: 15px;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1);
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    .win-bar {
+      background: #181825;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #313244;
+      flex-shrink: 0;
+    }
+
+    .win-bar-light {
+      background: #f1f5f9;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .dots { display: flex; gap: 7px; align-items: center; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .d-red { background: #f38ba8; }
+    .d-yel { background: #f9e2af; }
+    .d-grn { background: #a6e3a1; }
+
+    .win-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: #a6adc8;
+      font-weight: 600;
+    }
+
+    .win-title-light {
+      font-family: 'Inter', sans-serif;
+      font-size: 13.5px;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    pre {
+      background: #1e1e2e;
+      color: var(--code-text);
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 14.4px;
+      line-height: 1.58;
+      padding: 16px 19px;
+      border-radius: 11px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .win pre { border-radius: 0; flex: 1; }
+
+    /* Aligned gutter code rows */
+    .code-rows {
+      background: #1e1e2e;
+      color: var(--code-text);
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 14.2px;
+      line-height: 1.62;
+      padding: 17px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      flex: 1;
+    }
+
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+
+    .g {
+      width: 30px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #94a3b8; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .at { color: #fca5a5; font-weight: 600; }
+
+    /* Numbered pointer badges inside code */
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .mini-desc .anno { margin-right: 7px; vertical-align: 1px; }
+    .a-rose { background: #fb7185; color: #1e1e2e; }
+    .a-blue { background: #60a5fa; color: #0f172a; }
+    .a-violet { background: #c084fc; color: #0f172a; }
+    .a-green { background: #34d399; color: #0f172a; }
+    .a-amber { background: #fbbf24; color: #0f172a; }
+
+    /* Vertical Pipeline Boxes */
+    .pipe-station {
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      border-radius: 15px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .pipe-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .pipe-meta { flex: 1; min-inline-size: 0; }
+    .pipe-name { font-size: 19px; font-weight: 700; color: var(--text-main); margin-bottom: 3px; }
+    .pipe-desc { font-size: 15.8px; color: var(--text-body); line-height: 1.42; }
+
+    .pipe-arrows {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      margin: -2px 0;
+    }
+
+    .pill-in {
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      color: #fff;
+      font-size: 13.2px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+    }
+
+    .pill-out {
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 13.2px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+    }
+
+    /* Solution Explorer Tree */
+    .tree {
+      padding: 16px 19px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 14.5px;
+      color: #cdd6f4;
+      line-height: 1.66;
+    }
+    .tree-folder { color: #89b4fa; font-weight: 600; }
+    .tree-file { color: #a6e3a1; }
+    .tree-new { color: #f9e2af; font-weight: 700; }
+
+    /* Table */
+    .table-wrap {
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-card);
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 16px 15px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 16px;
+      line-height: 1.44;
+    }
+    th { background: #f1f5f9; font-weight: 700; color: var(--text-main); }
+    th.hi { background: var(--violet-soft); color: var(--violet); }
+    td.hi { background: #faf8ff; font-weight: 600; color: #3b0764; }
+    tr:last-child td { border-bottom: none; }
+
+    /* Swagger */
+    .swagger-header {
+      background: #1b1b1b;
+      color: #89bf04;
+      padding: 9px 17px;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .swagger-box-warn {
+      border: 1px solid #f59e0b;
+      background: #fffbeb;
+      border-radius: 11px;
+      margin: 14px 15px;
+      overflow: hidden;
+    }
+
+    .swagger-bar-warn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      background: #fef3c7;
+      border-bottom: 1px solid #fbbf24;
+    }
+
+    .sw-post {
+      background: #49cc90;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      margin-right: 9px;
+    }
+
+    /* Explain list */
+    .explain-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 17px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+
+    .num-dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14.5px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-rose { background: var(--rose-soft); color: var(--rose); border: 1px solid #fecdd3; }
+    .nd-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid #bfdbfe; }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid #ddd6fe; }
+    .nd-green { background: var(--green-soft); color: var(--green); border: 1px solid #a7f3d0; }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid #fde68a; }
+
+    .teaser-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
+      border: 1.5px solid #c7d2fe;
+      border-radius: 18px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .teaser-badge {
+      display: inline-block;
+      align-self: flex-start;
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 5px 14px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+
+    .vs-banner {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 16px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 52px 54px 116px 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 24 • 9:16</span>
+      <span>Middleware &amp; Exception Handling (Slides 2–12)</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage" id="stage">
+
+    <!-- SLIDE 2: WHY GLOBAL EXCEPTION HANDLING -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Vì sao phải bỏ <code class="inline">try-catch</code> rải rác?</h1>
+          <p class="subtitle">Nối tiếp Topic 23: giữ Controller siêu mỏng — nếu thiếu trạm bắt lỗi tập trung sẽ dính ngay 3 ác mộng.</p>
+        </div>
+
+        <div class="step-card accent-rose grow">
+          <div class="step-head">
+            <span class="step-badge sb-rose">① RÁC CODE CONTROLLER</span>
+            <span class="step-title">Hàm nào cũng lặp lại <code class="inline">try-catch</code></span>
+          </div>
+          <pre><span class="kw">try</span> {
+    <span class="kw">return</span> <span class="fn">Ok</span>(<span class="kw">await</span> service.<span class="fn">CreateAsync</span>(dto));
+}
+<span class="kw">catch</span> (<span class="ty">ConflictException</span> ex) { <span class="kw">return</span> <span class="fn">Conflict</span>(ex.Message); }
+<span class="kw">catch</span> (<span class="ty">NotFoundException</span> ex) { <span class="kw">return</span> <span class="fn">NotFound</span>(ex.Message); }
+<span class="kw">catch</span> (<span class="ty">Exception</span>) { <span class="kw">return</span> <span class="fn">StatusCode</span>(500, <span class="str">"Lỗi"</span>); }
+<span class="cm">// ❌ Lặp lại y hệt ở 30+ Endpoints → Béo phì Controller!</span></pre>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill">↓ Chỉ cần quên bọc 1 API duy nhất...</span></div>
+
+        <div class="step-card accent-amber grow">
+          <div class="step-head">
+            <span class="step-badge sb-amber">② 2 THẢM HỌA PRODUCTION</span>
+            <span class="step-title">Lộ bí mật Server &amp; Loạn định dạng JSON</span>
+          </div>
+          <div class="mini-grid-2">
+            <div class="mini-box rose">
+              <div class="mini-title">🔓 Lộ Stack Trace (500)</div>
+              <div class="mini-desc">Văng nguyên tên bảng SQL &amp; đường dẫn nội bộ ra ngoài:</div>
+              <pre style="font-size:12px; padding:10px 12px;"><span class="err">SqlException: Invalid col</span>
+<span class="cm">at D:\ShopApi\Repo.cs:42</span></pre>
+            </div>
+            <div class="mini-box amber">
+              <div class="mini-title">😵 JSON mỗi API 1 kiểu</div>
+              <div class="mini-desc">Không đồng nhất format khiến Frontend / Mobile cực kỳ khổ sở:</div>
+              <pre style="font-size:12px; padding:10px 12px;">API 1 → <span class="str">"Trùng tên!"</span>
+API 2 → { <span class="err">"code"</span>: 99 }</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill grad">↓ Giải pháp chuẩn kiến trúc .NET 8+</span></div>
+
+        <div class="callout-green">
+          <strong>③ Mục tiêu Topic 24:</strong> Service cứ <code class="inline">throw</code> lỗi nghiệp vụ; Controller giữ <strong>0 dòng <code class="inline">try-catch</code></strong>; toàn bộ bắt lỗi, ghi Log &amp; trả JSON sạch gom về <strong>1 trạm duy nhất</strong>!
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: WHAT IS MIDDLEWARE (VERTICAL PIPELINE) -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Middleware là gì? Đường ống 2 chiều</h1>
+          <p class="subtitle">Mỗi Middleware là 1 <strong>trạm kiểm soát nối tiếp nhau</strong> chặn trước khi Request chạm tới Controller.</p>
+        </div>
+
+        <div class="step-card accent-blue" style="gap:13px; padding:20px 21px;">
+          <div class="step-head">
+            <span class="step-badge sb-blue">① ĐƯỜNG ỐNG REQUEST PIPELINE</span>
+            <span class="step-title">Đi xuyên qua từng trạm rồi quay ngược ra</span>
+          </div>
+
+          <div class="pipe-station" style="border-color:#fda4af; padding:18px 18px;">
+            <div class="pipe-icon" style="background:var(--rose-soft); color:var(--rose);">M1</div>
+            <div class="pipe-meta">
+              <div class="pipe-name">Trạm 1: Exception Handler</div>
+              <div class="pipe-desc">Lưới hứng lỗi ngoài cùng — bắt mọi Exception nổ bên trong</div>
+            </div>
+          </div>
+
+          <div class="pipe-arrows">
+            <span class="pill-in">↓ await next(ctx)</span>
+            <span class="pill-out">↑ Response / Lỗi quay ra</span>
+          </div>
+
+          <div class="pipe-station" style="border-color:#ddd6fe; padding:18px 18px;">
+            <div class="pipe-icon" style="background:var(--violet-soft); color:var(--violet);">M2</div>
+            <div class="pipe-meta">
+              <div class="pipe-name">Trạm 2: Auth &amp; Timing Log</div>
+              <div class="pipe-desc">Kiểm tra JWT Token, phân quyền &amp; bấm giờ đo tốc độ</div>
+            </div>
+          </div>
+
+          <div class="pipe-arrows">
+            <span class="pill-in">↓ await next(ctx)</span>
+            <span class="pill-out">↑ Kết quả trả ngược</span>
+          </div>
+
+          <div class="pipe-station" style="border-color:#a7f3d0; padding:18px 18px;">
+            <div class="pipe-icon" style="background:var(--green-soft); color:var(--green);">API</div>
+            <div class="pipe-meta">
+              <div class="pipe-name">Đích: Controller / Service</div>
+              <div class="pipe-desc">Chạy logic nghiệp vụ chính &amp; truy vấn SQL Server</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step-card accent-violet">
+          <div class="step-head">
+            <span class="step-badge sb-violet">② 2 QUYỀN NĂNG CỦA MỖI TRẠM</span>
+          </div>
+          <div class="mini-grid-2">
+            <div class="mini-box blue">
+              <div class="mini-title">➡️ Cho đi tiếp</div>
+              <div class="mini-desc">Gọi <code class="inline">await next(ctx);</code> để chuyển tiếp xuống trạm kế sau.</div>
+            </div>
+            <div class="mini-box rose">
+              <div class="mini-title">🛑 Short-circuit (Chặn)</div>
+              <div class="mini-desc">Không gọi <code class="inline">next</code>, trả thẳng <code class="inline">401</code> ngay nếu thiếu Token!</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          💡 <strong>Quy luật vàng:</strong> Request đi vào theo thứ tự <strong>M1 → M2 → API</strong>, còn Response đi ra theo chiều ngược lại <strong>API → M2 → M1</strong>!
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: PIPELINE ORDER IN PROGRAM.CS -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Thứ tự vàng trong <code class="inline">Program.cs</code></h1>
+          <p class="subtitle">ASP.NET Core chạy Middleware tuần tự từ trên xuống dưới — <strong>sai 1 dòng là toang!</strong></p>
+        </div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">Program.cs — Thứ tự chuẩn Pipeline</span>
+          </div>
+          <div class="code-rows" style="font-size:14.4px; line-height:1.68; padding:18px 18px;">
+            <div class="cl"><span class="g"></span><span class="c"><span class="kw">var</span> app = builder.<span class="fn">Build</span>();</span></div>
+            <div class="cl"><span class="g"></span><span class="c"> </span></div>
+            <div class="cl"><span class="g"><span class="anno a-rose">1</span></span><span class="c">app.<span class="ok">UseExceptionHandler</span>(); <span class="cm">// Luôn đứng ĐẦU TIÊN!</span></span></div>
+            <div class="cl"><span class="g"></span><span class="c">app.<span class="fn">UseHttpsRedirection</span>();</span></div>
+            <div class="cl"><span class="g"></span><span class="c">app.<span class="fn">UseCors</span>();</span></div>
+            <div class="cl"><span class="g"><span class="anno a-violet">2</span></span><span class="c">app.<span class="fn">UseAuthentication</span>();   <span class="cm">// Hỏi "Bạn là ai?" TRƯỚC</span></span></div>
+            <div class="cl"><span class="g"></span><span class="c">app.<span class="fn">UseAuthorization</span>();    <span class="cm">// Hỏi "Có quyền gì?" SAU</span></span></div>
+            <div class="cl"><span class="g"><span class="anno a-green">3</span></span><span class="c">app.<span class="fn">MapControllers</span>();      <span class="cm">// Đích đến cuối cùng</span></span></div>
+          </div>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill grad">↓ Giải thích từng mốc quan trọng</span></div>
+
+        <div class="explain-list" style="gap:14px;">
+          <div class="explain-row" style="padding:16px 18px;">
+            <span class="num-dot nd-rose">1</span>
+            <div>
+              <div class="mini-title"><code class="inline">UseExceptionHandler()</code> bắt buộc đứng đầu</div>
+              <div class="mini-desc">Đặt trên cùng mới bọc trọn được mọi lỗi nổ ra từ CORS, Auth cho đến Controller.</div>
+            </div>
+          </div>
+          <div class="explain-row" style="padding:16px 18px;">
+            <span class="num-dot nd-violet">2</span>
+            <div>
+              <div class="mini-title"><code class="inline">Authentication</code> luôn trước <code class="inline">Authorization</code></div>
+              <div class="mini-desc">Nếu đảo ngược, API chưa kịp đọc Token danh tính đã vội chặn quyền truy cập!</div>
+            </div>
+          </div>
+          <div class="explain-row" style="padding:16px 18px;">
+            <span class="num-dot nd-green">3</span>
+            <div>
+              <div class="mini-title"><code class="inline">MapControllers()</code> chốt sổ ở cuối</div>
+              <div class="mini-desc">Chỉ khi vượt qua hết các trạm bảo vệ ở trên thì Request mới chạm tới API.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout-rose">
+          ⚠️ <strong>Lỗi hay gặp:</strong> Đặt <code class="inline">UseExceptionHandler()</code> dưới <code class="inline">MapControllers()</code> thì trạm bắt lỗi hoàn toàn vô tác dụng!
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: CUSTOM REQUEST TIMING MIDDLEWARE -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tự viết Custom Middleware đo tốc độ API</h1>
+          <p class="subtitle">Tận dụng luồng 2 chiều: bấm giờ trước <code class="inline">next()</code>, ghi Log lúc Response quay ra.</p>
+        </div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">Middlewares/RequestTimingMiddleware.cs</span>
+          </div>
+          <div class="code-rows" style="font-size:13.8px; line-height:1.62; padding:17px 18px;">
+            <div class="cl"><span class="g"></span><span class="c"><span class="kw">public class</span> <span class="ty">RequestTimingMiddleware</span>(</span></div>
+            <div class="cl"><span class="g"></span><span class="c">    <span class="ty">RequestDelegate</span> next, <span class="ty">ILogger</span>&lt;<span class="ty">RequestTimingMiddleware</span>&gt; log)</span></div>
+            <div class="cl"><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="g"></span><span class="c">    <span class="kw">public async</span> <span class="ty">Task</span> <span class="fn">InvokeAsync</span>(<span class="ty">HttpContext</span> ctx)</span></div>
+            <div class="cl"><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl"><span class="g"><span class="anno a-blue">1</span></span><span class="c">        <span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.<span class="fn">StartNew</span>();</span></div>
+            <div class="cl"><span class="g"><span class="anno a-violet">2</span></span><span class="c">        <span class="kw">await</span> <span class="fn">next</span>(ctx);</span></div>
+            <div class="cl"><span class="g"><span class="anno a-green">3</span></span><span class="c">        sw.<span class="fn">Stop</span>();</span></div>
+            <div class="cl"><span class="g"></span><span class="c">        log.<span class="fn">LogInformation</span>(<span class="str">"{M} {P} -> {Code} ({Ms}ms)"</span>,</span></div>
+            <div class="cl"><span class="g"></span><span class="c">            ctx.Request.Method, ctx.Request.Path,</span></div>
+            <div class="cl"><span class="g"></span><span class="c">            ctx.Response.StatusCode, sw.ElapsedMilliseconds);</span></div>
+            <div class="cl"><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="step-card accent-blue" style="padding:17px 20px; gap:11px;">
+          <div class="mini-desc"><span class="anno a-blue">1</span><strong>Bấm giờ</strong> ngay lúc Request vừa đi vào trạm.</div>
+          <div class="mini-desc"><span class="anno a-violet">2</span><strong>Nhường đường</strong> cho các trạm sau &amp; Controller chạy xong.</div>
+          <div class="mini-desc"><span class="anno a-green">3</span><strong>Dừng đồng hồ</strong> khi Response quay ra và in tổng mili-giây!</div>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill">↓ Đăng ký 1 dòng trong Program.cs &amp; xem Log</span></div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">Terminal Output</span>
+          </div>
+          <pre style="font-size:14px; padding:15px 18px;"><span class="ok">info</span>: GET /api/Products -> <span class="ok">200</span> (14ms)
+<span class="ok">info</span>: POST /api/Products -> <span class="ok">201</span> (22ms)
+<span class="ok">info</span>: POST /api/Products -> <span class="err">409</span> (5ms)</pre>
+        </div>
+
+        <div class="callout-green">
+          ⚡ <strong>Kích hoạt cực gọn trong <code class="inline">Program.cs</code>:</strong><br />
+          <code class="inline">app.UseMiddleware&lt;RequestTimingMiddleware&gt;();</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: PROBLEMDETAILS RFC 9457 -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Chuẩn hóa JSON lỗi với <code class="inline">ProblemDetails</code></h1>
+          <p class="subtitle">Chuẩn quốc tế <strong>RFC 9457</strong> tích hợp sẵn trong .NET — giúp cả team dùng chung 1 format.</p>
+        </div>
+
+        <div class="mini-grid-2">
+          <div class="mini-box rose" style="padding:15px 16px;">
+            <div class="mini-title">❌ Tự chế lộn xộn</div>
+            <div class="mini-desc">API 1 trả chuỗi thô, API 2 trả <code class="inline">{"err":99}</code> → Frontend phải viết chục kiểu đọc lỗi.</div>
+          </div>
+          <div class="mini-box green" style="padding:15px 16px;">
+            <div class="mini-title">✅ Chuẩn ProblemDetails</div>
+            <div class="mini-desc">Mọi mã <code class="inline">400/404/409/500</code> chung 1 khung chuẩn từ <code class="inline">[ApiController]</code> tới Handler.</div>
+          </div>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill grad">↓ Cấu trúc JSON mẫu &amp; Giải mã 4 trường</span></div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">HTTP 409 Conflict — application/problem+json</span>
+          </div>
+          <div class="code-rows" style="font-size:14.6px; line-height:1.68; padding:18px 18px;">
+            <div class="cl"><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="g"></span><span class="c">  <span class="str">"type"</span>: <span class="str">"https://tools.ietf.org/html/rfc9110"</span>,</span></div>
+            <div class="cl"><span class="g"><span class="anno a-blue">1</span></span><span class="c">  <span class="str">"title"</span>: <span class="str">"Xung đột dữ liệu"</span>,</span></div>
+            <div class="cl"><span class="g"><span class="anno a-rose">2</span></span><span class="c">  <span class="str">"status"</span>: <span class="err">409</span>,</span></div>
+            <div class="cl"><span class="g"><span class="anno a-amber">3</span></span><span class="c">  <span class="str">"detail"</span>: <span class="str">"Tên sản phẩm đã tồn tại!"</span>,</span></div>
+            <div class="cl"><span class="g"></span><span class="c">  <span class="str">"instance"</span>: <span class="str">"/api/Products"</span>,</span></div>
+            <div class="cl"><span class="g"><span class="anno a-green">4</span></span><span class="c">  <span class="str">"traceId"</span>: <span class="ok">"00-7f9c2a81b4e019..."</span></span></div>
+            <div class="cl"><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="mini-grid-2">
+          <div class="mini-box blue" style="padding:16px;">
+            <div class="mini-title">① &amp; ② <code class="inline">title</code> + <code class="inline">status</code></div>
+            <div class="mini-desc">Tên lỗi ngắn gọn kèm mã HTTP chuẩn để code Frontend bắt nhánh dễ dàng.</div>
+          </div>
+          <div class="mini-box green" style="padding:16px;">
+            <div class="mini-title">③ &amp; ④ <code class="inline">detail</code> + <code class="inline">traceId</code></div>
+            <div class="mini-desc">Thông báo lịch sự cho khách + mã truy vết Server Log dành riêng cho Dev.</div>
+          </div>
+        </div>
+
+        <div class="callout">
+          💡 <strong>Lợi ích thực chiến:</strong> Đồng bộ 100% với lỗi Validation sẵn có của <code class="inline">[ApiController]</code> — Frontend chỉ viết <strong>1 hàm xử lý lỗi duy nhất</strong>!
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: CUSTOM EXCEPTIONS IN SHOPAPI -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tạo Custom Exceptions cho <code class="inline">ShopApi</code></h1>
+          <p class="subtitle">Phân loại rõ lỗi nghiệp vụ để Service tự tin <code class="inline">throw</code> mà Controller không cần <code class="inline">try-catch</code>.</p>
+        </div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">① Solution Explorer — ShopApi (Nối tiếp Topic 23)</span>
+          </div>
+          <div class="tree">
+            <div>📁 <span class="tree-folder">ShopApi</span></div>
+            <div>&nbsp;&nbsp;├── 📁 <span class="tree-folder">Controllers</span> → <span class="tree-file">ProductsController.cs</span></div>
+            <div>&nbsp;&nbsp;├── 📁 <span class="tree-new">Exceptions</span> <span class="cm">(Thư mục mới ✨)</span></div>
+            <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;├── 📄 <span class="tree-new">AppExceptions.cs</span></div>
+            <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;└── 📄 <span class="tree-new">GlobalExceptionHandler.cs</span></div>
+            <div>&nbsp;&nbsp;├── 📁 <span class="tree-new">Middlewares</span> → <span class="tree-new">RequestTimingMiddleware.cs</span></div>
+            <div>&nbsp;&nbsp;├── 📁 <span class="tree-folder">Services</span> &amp; <span class="tree-folder">Repositories</span></div>
+            <div>&nbsp;&nbsp;└── 📄 <span class="tree-file">Program.cs</span></div>
+          </div>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill">↓ Khai báo 2 class &amp; gọi trong Service</span></div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">② Exceptions/AppExceptions.cs &amp; ProductService.cs</span>
+          </div>
+          <pre style="font-size:13.4px; line-height:1.58; padding:16px 18px;"><span class="cm">// 1. Khai báo gọn nhẹ bằng C# 12 Primary Constructor:</span>
+<span class="kw">public class</span> <span class="ty">NotFoundException</span>(<span class="kw">string</span> msg) : <span class="ty">Exception</span>(msg);
+<span class="kw">public class</span> <span class="ty">ConflictException</span>(<span class="kw">string</span> msg) : <span class="ty">Exception</span>(msg);
+
+<span class="cm">// 2. Gọi ngay trong ProductService.cs:</span>
+<span class="kw">var</span> item = <span class="kw">await</span> _repo.<span class="fn">GetByIdAsync</span>(id)
+    ?? <span class="kw">throw new</span> <span class="ty">NotFoundException</span>(<span class="str">$"Không tìm thấy SP #{id}"</span>);
+
+<span class="kw">if</span> (<span class="kw">await</span> _repo.<span class="fn">ExistsByNameAsync</span>(dto.Name.<span class="fn">Trim</span>()))
+    <span class="kw">throw new</span> <span class="ty">ConflictException</span>(<span class="str">"Tên sản phẩm đã tồn tại!"</span>);</pre>
+        </div>
+
+        <div class="callout-green">
+          <strong>③ Quy tắc phân loại:</strong> Lỗi nghiệp vụ biết trước (<code class="inline">404</code>, <code class="inline">409</code>) → <code class="inline">throw</code> Custom Exception. Lỗi sập mạng / đứt SQL → tự động gom về <strong>500</strong>!
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: MIDDLEWARE VS IEXCEPTIONHANDLER -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Middleware cũ vs <code class="inline">IExceptionHandler</code></h1>
+          <p class="subtitle">Từ .NET 8 trở đi, Microsoft cung cấp <code class="inline">IExceptionHandler</code> chuyên dụng sạch hơn hẳn.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:23%;">Tiêu chí</th>
+                <th style="width:36%;">Middleware cũ</th>
+                <th class="hi" style="width:41%;"><code class="inline">IExceptionHandler</code><br /><span style="font-size:14px; font-weight:700;">(.NET 8+)</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Cơ chế</strong></td>
+                <td>Tự viết class bọc <code class="inline">try { await next(ctx); }</code></td>
+                <td class="hi">Interface chính chủ tách biệt của ASP.NET Core</td>
+              </tr>
+              <tr>
+                <td><strong>Format lỗi</strong></td>
+                <td>Tự set header <code class="inline" style="white-space:nowrap;">Content-Type</code> thủ công</td>
+                <td class="hi">Khớp mượt <code class="inline">AddProblemDetails()</code> &amp; tự gắn <code class="inline">traceId</code></td>
+              </tr>
+              <tr>
+                <td><strong>Mở rộng</strong></td>
+                <td>Dồn mọi loại lỗi vào 1 file dài</td>
+                <td class="hi">Nối chuỗi nhiều Handler chuyên biệt cực gọn</td>
+              </tr>
+              <tr>
+                <td><strong>Khuyên dùng</strong></td>
+                <td>Dự án cũ (<span style="white-space:nowrap;">.NET 6 / 7</span>)</td>
+                <td class="hi">✅ Mọi dự án mới <span style="white-space:nowrap;">.NET 8 / 9 / 10+</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill grad">↓ Lộ trình triển khai 3 bước trong ShopApi</span></div>
+
+        <div class="step-card accent-violet" style="gap:12px;">
+          <div class="step-head">
+            <span class="step-badge sb-violet">BẢN ĐỒ 3 SLIDE TIẾP THEO</span>
+          </div>
+          <div class="explain-list">
+            <div class="explain-row" style="padding:13px 16px;">
+              <span class="num-dot nd-blue">1</span>
+              <div class="mini-desc"><strong>Slide 09:</strong> Tạo <code class="inline">GlobalExceptionHandler</code> triển khai <code class="inline">IExceptionHandler</code>.</div>
+            </div>
+            <div class="explain-row" style="padding:13px 16px;">
+              <span class="num-dot nd-violet">2</span>
+              <div class="mini-desc"><strong>Slide 10:</strong> Đăng ký 3 dòng trong <code class="inline">Program.cs</code> &amp; truy vết với <code class="inline">traceId</code>.</div>
+            </div>
+            <div class="explain-row" style="padding:13px 16px;">
+              <span class="num-dot nd-green">3</span>
+              <div class="mini-desc"><strong>Slide 11:</strong> Test trên Swagger UI — <code class="inline">0</code> dòng <code class="inline">try-catch</code> vẫn trả <code class="inline">409</code> chuẩn!</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          💡 <strong>Mẹo kiến trúc:</strong> Bạn có thể đăng ký nhiều <code class="inline">IExceptionHandler</code> xếp hàng nối tiếp — Handler trước xử lý lỗi riêng, lỗi lạ đẩy tiếp cho Handler tổng!
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: GLOBALEXCEPTIONHANDLER.CS -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Viết <code class="inline">GlobalExceptionHandler.cs</code></h1>
+          <p class="subtitle">Mọi lỗi không được <code class="inline">catch</code> bên trong sẽ tự động rơi vào hàm <code class="inline">TryHandleAsync</code>.</p>
+        </div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">Exceptions/GlobalExceptionHandler.cs</span>
+          </div>
+          <div class="code-rows" style="font-size:12.6px; line-height:1.58; padding:16px 16px;">
+            <div class="cl"><span class="g"></span><span class="c"><span class="kw">public class</span> <span class="ty">GlobalExceptionHandler</span>(</span></div>
+            <div class="cl"><span class="g"></span><span class="c">    <span class="ty">ILogger</span>&lt;<span class="ty">GlobalExceptionHandler</span>&gt; logger) : <span class="ty">IExceptionHandler</span></span></div>
+            <div class="cl"><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="g"></span><span class="c">    <span class="kw">public async</span> <span class="ty">ValueTask</span>&lt;<span class="kw">bool</span>&gt; <span class="fn">TryHandleAsync</span>(</span></div>
+            <div class="cl"><span class="g"></span><span class="c">        <span class="ty">HttpContext</span> ctx, <span class="ty">Exception</span> ex, <span class="ty">CancellationToken</span> ct)</span></div>
+            <div class="cl"><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl"><span class="g"><span class="anno a-blue">1</span></span><span class="c">        logger.<span class="fn">LogError</span>(ex, <span class="str">"Unhandled: {Msg}"</span>, ex.Message);</span></div>
+            <div class="cl"><span class="g"><span class="anno a-amber">2</span></span><span class="c">        <span class="kw">var</span> (status, title, detail) = ex <span class="kw">switch</span> {</span></div>
+            <div class="cl"><span class="g"></span><span class="c">            <span class="ty">NotFoundException</span> => (404, <span class="str">"Không tìm thấy"</span>, ex.Message),</span></div>
+            <div class="cl"><span class="g"></span><span class="c">            <span class="ty">ConflictException</span> => (409, <span class="str">"Xung đột dữ liệu"</span>, ex.Message),</span></div>
+            <div class="cl"><span class="g"></span><span class="c">            _ => (500, <span class="str">"Lỗi hệ thống"</span>, <span class="str">"Vui lòng thử lại sau!"</span>)</span></div>
+            <div class="cl"><span class="g"></span><span class="c">        };</span></div>
+            <div class="cl"><span class="g"><span class="anno a-green">3</span></span><span class="c">        ctx.Response.StatusCode = status;</span></div>
+            <div class="cl"><span class="g"></span><span class="c">        <span class="kw">await</span> ctx.Response.<span class="fn">WriteAsJsonAsync</span>(<span class="kw">new</span> <span class="ty">ProblemDetails</span></span></div>
+            <div class="cl"><span class="g"></span><span class="c">            { Status = status, Title = title, Detail = detail }, ct);</span></div>
+            <div class="cl"><span class="g"></span><span class="c">        <span class="kw">return true</span>;</span></div>
+            <div class="cl"><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill grad">↓ Giải thích 3 bước chạy bên trong</span></div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-blue">1</span>
+            <div class="mini-desc"><strong>Ghi Log Server:</strong> <code class="inline">LogError(ex, ...)</code> lưu đủ Stack Trace để Dev sửa bug.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">2</span>
+            <div class="mini-desc"><strong>Lọc thông báo an toàn:</strong> <code class="inline">404</code>/<code class="inline">409</code> trả <code class="inline">ex.Message</code>; lỗi <code class="inline">500</code> giấu kín DB bằng câu chung!</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-green">3</span>
+            <div class="mini-desc"><strong>Kết thúc gọn:</strong> Xuất JSON chuẩn và <code class="inline">return true</code> báo đã xử lý xong (dừng truyền lỗi tiếp).</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: PROGRAM.CS 3 LINES & TRACEID DEBUGGING -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Nối dây 3 dòng &amp; Truy vết bằng <code class="inline">traceId</code></h1>
+          <p class="subtitle">Kích hoạt toàn hệ thống mà <strong>không cần sửa 1 dòng nào</strong> ở các Controller cũ.</p>
+        </div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">① Program.cs — Thêm đúng 3 dòng này</span>
+          </div>
+          <div class="code-rows" style="font-size:13.6px; padding:16px 18px;">
+            <div class="cl"><span class="g"></span><span class="c"><span class="cm">// Đăng ký dịch vụ DI</span></span></div>
+            <div class="cl"><span class="g"><span class="anno a-blue">1</span></span><span class="c">builder.Services.<span class="ok">AddExceptionHandler</span>&lt;<span class="ty">GlobalExceptionHandler</span>&gt;();</span></div>
+            <div class="cl"><span class="g"><span class="anno a-violet">2</span></span><span class="c">builder.Services.<span class="ok">AddProblemDetails</span>(); <span class="cm">// Tự động gắn traceId</span></span></div>
+            <div class="cl"><span class="g"></span><span class="c"><span class="kw">var</span> app = builder.<span class="fn">Build</span>();</span></div>
+            <div class="cl"><span class="g"><span class="anno a-rose">3</span></span><span class="c">app.<span class="ok">UseExceptionHandler</span>(); <span class="cm">// Đặt ngay ĐẦU Pipeline!</span></span></div>
+            <div class="cl"><span class="g"></span><span class="c">app.<span class="fn">MapControllers</span>();</span></div>
+          </div>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill grad">↓ Khi có lỗi 500 thực tế lúc Production...</span></div>
+
+        <div class="step-card accent-green" style="gap:13px; padding:18px 20px;">
+          <div class="step-head">
+            <span class="step-badge sb-green">② ĐỐI CHIẾU CLIENT ↔ SERVER LOG</span>
+          </div>
+          <div class="win-light">
+            <div class="win-bar-light">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title-light">👤 Khách hàng nhận (An toàn 100%, 0 lộ SQL)</span>
+            </div>
+            <pre style="font-size:13.5px; padding:14px 16px; line-height:1.52;">{
+  <span class="str">"status"</span>: <span class="err">500</span>,
+  <span class="str">"detail"</span>: <span class="str">"Vui lòng thử lại sau!"</span>,
+  <span class="str">"traceId"</span>: <span class="ok">"00-9b31f4a2..."</span>
+}</pre>
+          </div>
+
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">🛠️ Dev dò theo traceId trên Server Log</span>
+            </div>
+            <pre style="font-size:13.2px; padding:14px 16px; line-height:1.54;"><span class="err">fail</span>: GlobalExceptionHandler — TraceId: <span class="ok">00-9b31f4a2...</span>
+<span class="cm">Microsoft.Data.SqlClient.SqlException: Connection timeout</span>
+<span class="cm">   at ProductRepository.AddAsync() in ProductRepo.cs:line 24</span>
+<span class="ok">→ Tìm ra đúng dòng lỗi trong 3 giây!</span></pre>
+          </div>
+        </div>
+
+        <div class="callout-green">
+          🔍 <strong>Thực chiến:</strong> Khách chỉ cần gửi mã <code class="inline">traceId</code> cho bạn → tra log Server là thấy ngay dòng code gây lỗi mà không lộ mật khẩu hay bảng SQL!
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: REAL TEST ON SWAGGER UI -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Test <span style="white-space:nowrap;">Swagger UI</span>: <code class="inline">0</code> dòng <code class="inline">try-catch</code></h1>
+          <p class="subtitle">Gửi thử sản phẩm trùng tên <code class="inline">"Tai nghe Studio"</code> để kiểm chứng toàn bộ luồng.</p>
+        </div>
+
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">① Controllers/ProductsController.cs</span>
+          </div>
+          <pre style="font-size:13.8px;">[<span class="at">HttpPost</span>]
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">Create</span>(<span class="ty">CreateProductDto</span> dto)
+{
+    <span class="cm">// ✨ Sạch bóng try-catch!</span>
+    <span class="kw">var</span> created = <span class="kw">await</span> service.<span class="fn">CreateAsync</span>(dto);
+    <span class="kw">return</span> <span class="fn">CreatedAtAction</span>(
+        <span class="kw">nameof</span>(GetById), <span class="kw">new</span> { id = created.Id }, created);
+}</pre>
+        </div>
+
+        <div class="flow-down"><span class="flow-arrow-pill grad">↓ ② Service throw ConflictException → Handler bắt gọn</span></div>
+
+        <div class="win-light grow">
+          <div class="win-bar-light">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title-light">③ 🌐 https://localhost:7142/swagger</span>
+          </div>
+          <div class="swagger-header">
+            <span>ShopApi v1</span>
+            <span style="color:#fcd34d; font-size:13.5px;">409 Conflict ⚡</span>
+          </div>
+          <div class="swagger-box-warn">
+            <div class="swagger-bar-warn">
+              <div><span class="sw-post">POST</span><strong style="font-family:'JetBrains Mono',monospace; font-size:13.2px;">/api/Products ("Tai nghe Studio")</strong></div>
+            </div>
+            <div style="padding:14px;">
+              <pre style="font-size:13.6px;">{
+  <span class="str">"type"</span>: <span class="str">"https://tools.ietf.org/html/rfc9110"</span>,
+  <span class="str">"status"</span>: <span class="err">409</span>,
+  <span class="str">"title"</span>: <span class="str">"Xung đột dữ liệu"</span>,
+  <span class="str">"detail"</span>: <span class="str">"Tên sản phẩm đã tồn tại!"</span>,
+  <span class="str">"traceId"</span>: <span class="ok">"00-7f9c2a81..."</span>
+}</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout-green">
+          ✅ <strong>Kết quả:</strong> Controller sạch đẹp (Topic 23) + JSON báo lỗi chuẩn quốc tế <code class="inline">409</code> (Topic 24) — không đụng chạm 1 dòng code cũ!
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: PITFALLS, SUMMARY & TOPIC 25 TEASER -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Sai lầm cần né &amp; Tổng kết Topic 24</h1>
+          <p class="subtitle">Checklist bỏ túi trước khi đưa Middleware &amp; Global Exception Handling vào dự án thật.</p>
+        </div>
+
+        <div class="step-card accent-rose grow" style="gap:10px; padding:17px 19px;">
+          <div class="step-head">
+            <span class="step-badge sb-rose">① 3 SAI LẦM CHÍ MẠNG CẦN TRÁNH</span>
+          </div>
+          <div class="mini-desc">❌ <strong>Trả <code class="inline">ex.Message</code> ở lỗi 500:</strong> Dễ làm lộ tên bảng SQL, IP máy chủ &amp; cấu trúc code nội bộ.</div>
+          <div class="mini-desc">❌ <strong>Bắt lỗi nhưng quên <code class="inline">ILogger</code>:</strong> Trả JSON đẹp nhưng kỹ sư Backend hoàn toàn mù tịt khi debug.</div>
+          <div class="mini-desc">❌ <strong>Lạm dụng <code class="inline">throw Exception</code>:</strong> Thay cho câu lệnh <code class="inline">if</code> kiểm tra thông thường sẽ gây tốn CPU.</div>
+        </div>
+
+        <div class="step-card accent-blue grow" style="gap:11px; padding:17px 19px;">
+          <div class="step-head">
+            <span class="step-badge sb-blue">② 4 NGUYÊN TẮC VÀNG CẦN NHỚ</span>
+          </div>
+          <div class="mini-grid-2" style="gap:11px;">
+            <div class="mini-box blue" style="padding:12px 13px;">
+              <div class="mini-title" style="font-size:15.8px;">1. Đúng thứ tự Pipeline</div>
+              <div class="mini-desc" style="font-size:14.6px;"><code class="inline">UseExceptionHandler</code> luôn đặt ở đầu.</div>
+            </div>
+            <div class="mini-box violet" style="padding:12px 13px;">
+              <div class="mini-title" style="font-size:15.8px;">2. Dùng <code class="inline">IExceptionHandler</code></div>
+              <div class="mini-desc" style="font-size:14.6px;">Xóa sổ <code class="inline">try-catch</code> rải rác (.NET 8+).</div>
+            </div>
+            <div class="mini-box green" style="padding:12px 13px;">
+              <div class="mini-title" style="font-size:15.8px;">3. Chuẩn <code class="inline">ProblemDetails</code></div>
+              <div class="mini-desc" style="font-size:14.6px;">Thống nhất JSON <code class="inline">404</code>, <code class="inline">409</code>, <code class="inline">500</code>.</div>
+            </div>
+            <div class="mini-box amber" style="padding:12px 13px;">
+              <div class="mini-title" style="font-size:15.8px;">4. Ẩn 500 + Lưu <code class="inline">traceId</code></div>
+              <div class="mini-desc" style="font-size:14.6px;">Bảo mật với Client, đủ log cho Dev.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="teaser-card grow">
+          <span class="teaser-badge">③ HẸN GẶP Ở TOPIC 25 🚀</span>
+          <div style="font-size:18.5px; font-weight:700; color:var(--text-main); line-height:1.36;">
+            ShopApi sạch đẹp rồi — nhưng ai mở Swagger cũng tự do thêm, sửa, xóa sạch DB được!
+          </div>
+          <div style="font-size:21px; font-weight:800; color:var(--blue);">
+            Topic 25: Authentication &amp; Authorization với JWT
+          </div>
+          <div class="mini-desc">Băm mật khẩu, cấp phát JWT Token &amp; gắn <code class="inline">[Authorize]</code> khóa chặt API! Lưu bài viết &amp; Follow <strong>@kaitodeus</strong> nhé!</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    // Export mode via ?export=2..12
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>

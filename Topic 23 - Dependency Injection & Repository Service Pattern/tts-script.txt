@@ -1,0 +1,31 @@
+[serious] Nhét cả câu lệnh SQL, kiểm tra dữ liệu lẫn tính toán vào chung một Controller sẽ sớm biến dự án thành đống code rối như tơ vò. [short pause] [enthusiastic] Chào mừng bạn đến với Topic 23 tự học .NET: cùng làm chủ Dependency Injection, Repository và Service Pattern để tách Controller siêu mỏng nhé!
+
+[calm] Nhìn lại ProductsController bài trước, mới làm CRUD cơ bản mà đã ôm cả Validation, Mapping lẫn gọi thẳng AppDbContext. Khi dự án lớn lên, kiểu Fat Controller này gây ba hậu quả: hàm dài hàng trăm dòng khó đọc, lặp lại câu LINQ khắp nơi, và dính cứng vào Database nên không thể viết Unit Test.
+
+[confident] Để code sạch chuẩn kỹ sư Backend, hãy chia thành ba tầng rõ rệt. Controller làm lễ tân giao tiếp HTTP: chỉ nhận Request và trả Status Code. Service là bộ não xử lý luật nghiệp vụ và Map DTO. Còn Repository là thủ kho chuyên biệt, chỉ đọc ghi dữ liệu với SQL Server.
+
+[thoughtful] Làm sao các tầng gọi nhau mà không bị trói chặt bởi từ khóa new? [short pause] Đó là lúc Dependency Injection, hay DI, tỏa sáng. Thay vì tự new ProductService bên trong, Controller chỉ khai báo Interface IProductService ở Constructor. DI Container của ASP.NET Core sẽ tự tạo, tiêm vào và dọn dẹp bộ nhớ.
+
+[serious] Khi đăng ký DI trong .NET, có ba vòng đời sống còn đi phỏng vấn chắc chắn gặp. Transient tạo mới đối tượng mỗi lần được gọi. Scoped tạo đúng một bản thể dùng chung xuyên suốt một HTTP Request rồi hủy. Còn Singleton chỉ tạo một lần duy nhất từ lúc bật server đến khi tắt ứng dụng.
+
+[calm] Nhìn log thực tế qua hai lần gửi Request bạn sẽ hiểu ngay. Trong cùng Request một, Transient sinh hai mã GUID khác nhau. Scoped giữ chung một mã suốt Request một, sang Request hai mới tạo mã khác để không lẫn dữ liệu người dùng. Còn Singleton giữ nguyên một mã mãi mãi. Bởi vậy với DbContext, Repository và Service, hãy luôn chọn AddScoped!
+
+[enthusiastic] Mở lại ShopApi trên Visual Studio, mình thêm hai thư mục Repositories và Services. Quy tắc vàng là luôn đi theo cặp Interface và Class triển khai, như IProductService đi với ProductService. Nhờ vậy tầng trên chỉ phụ thuộc vào hợp đồng chung, cực dễ thay đổi và viết Unit Test.
+
+[calm] Ở tầng thủ kho, IProductRepository định nghĩa các hàm lấy danh sách, tìm theo Id, kiểm tra trùng tên và thêm mới. Trong ProductRepository, mình tiêm AppDbContext, dùng AsNoTracking khi đọc để tăng tốc và gọi SaveChangesAsync khi lưu. Tầng này chỉ làm việc thuần với Entity, không biết DTO là gì.
+
+[confident] Lên tầng giữa là IProductService đóng vai cầu nối nghiệp vụ. Khác với Repository, các hàm ở đây nhận vào CreateProductDto và trả ra ProductResponseDto, tạo bức tường chắn che giấu hoàn toàn bảng SQL bên dưới khỏi Controller.
+
+[calm] Trong ProductService, mình tiêm IProductRepository qua Constructor. Mọi luật kinh doanh giờ gom về một mối: trước khi tạo mới, mình gọi ExistsByNameAsync để chặn trùng tên sản phẩm, rồi Map sang Entity, nhờ Repository lưu xuống kho và trả về Response DTO sạch đẹp.
+
+[excited] Viết xong các tầng thì nối dây trong Program.cs bằng hai dòng AddScoped cho IProductRepository và IProductService. Điểm ăn tiền nhất là sau này muốn đổi sang Dapper hay kho dữ liệu khác, bạn chỉ sửa đúng một dòng tại Program.cs mà không chạm vào Controller!
+
+[enthusiastic] Hãy xem màn lột xác của ProductsController! Toàn bộ AppDbContext và xử lý rườm rà đã biến mất. Giờ mỗi hàm GetAll, GetById hay Create chỉ gọn vài dòng: nhận DTO, gọi IProductService và trả mã 200 hoặc 201 Created thanh thoát trên Swagger UI.
+
+[thoughtful] Nhiều bạn hỏi: bản thân DbContext và DbSet vốn đã là Repository rồi, có bắt buộc tạo thêm IRepository không? [short pause] Tùy quy mô nhé! App CRUD nhỏ có thể cho Service gọi thẳng DbContext cho gọn. Nhưng dự án lớn làm nhóm, cần kết hợp Dapper hoặc Mock dữ liệu để chạy Unit Test cho Service, thì tách IRepository cực kỳ đáng giá.
+
+[serious] Hãy tránh ba lỗi chí mạng này: Một là Captive Dependency, tuyệt đối không tiêm dịch vụ Scoped như DbContext hay Repository vào trong Singleton vì sẽ làm kẹt kết nối và rò rỉ dữ liệu. Hai là quên đăng ký AddScoped trong Program.cs gây lỗi 500. Và ba là đừng trả thẳng IQueryable từ Repository ra ngoài.
+
+[confident] Tóm tắt bốn nguyên tắc vàng Topic 23: Một, chia rõ ba tầng HTTP, Nghiệp vụ và Database; Hai, giao tiếp qua Interface và Constructor Injection; Ba, chuẩn AddScoped cho Repository và Service trong Web API; Bốn, tránh bẫy Captive Dependency và tách tầng hợp lý.
+
+[curious] Controller giờ đã siêu mỏng rồi, nhưng khi ProductService quăng lỗi trùng tên sản phẩm hoặc mất kết nối SQL bất ngờ, chẳng lẽ hàm nào cũng viết try-catch thủ công sao? [short pause] [enthusiastic] Đón xem Topic 24 về Middleware và Global Exception Handling để bắt gọn mọi lỗi toàn cục nhé! Nhớ thả tim và Follow kênh!

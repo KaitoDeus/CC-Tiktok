@@ -1,0 +1,35 @@
+Topic 21 - Kết nối ASP.NET Core Web API với SQL Server bằng EF Core (CRUD Hoàn Chỉnh)
+
+Slide 1: Chào mừng bạn quay lại với chuỗi học .NET từ con số 0 — Topic 21! Ở bài trước chúng ta đã dựng được Web API đầu tiên chạy trên Swagger, nhưng dữ liệu vẫn chỉ nằm tạm trên RAM, tắt app là mất. Hôm nay mình sẽ cùng bạn kết nối Web API với SQL Server thật bằng Entity Framework Core để làm một hệ thống CRUD hoàn chỉnh từ A đến Z nhé.
+
+Slide 2: Đầu tiên, Entity Framework Core (gọi tắt là EF Core) là gì? Hiểu đơn giản, đây là thư viện ORM chính chủ từ Microsoft giúp làm cầu nối giữa code C# và cơ sở dữ liệu. Thay vì phải tự viết tay hàng loạt câu lệnh SQL như INSERT hay SELECT rồi tự map từng cột, bạn chỉ cần thao tác trực tiếp với các đối tượng C# và LINQ, mọi việc dịch sang T-SQL tối ưu đã có EF Core lo.
+
+Slide 3: Để làm chủ EF Core, bạn chỉ cần nhớ đúng 3 mảnh ghép cốt lõi. Thứ nhất là Entity (Model) — class C# đại diện cho một bảng trong database. Thứ hai là DbContext — cầu nối quản lý kết nối và theo dõi mọi thay đổi dữ liệu. Thứ ba là DbSet<T> — đại diện cho tập hợp các dòng dữ liệu của bảng để bạn gọi hàm truy vấn.
+
+Slide 4: Khi bắt đầu dự án mới, bạn sẽ chọn Code-First hay Database-First? Với người mới học Web API, mình khuyên bạn chọn Code-First: tức là bạn viết class C# trước, rồi để EF Core tự sinh ra bảng SQL. Cách này giúp bạn kiểm soát cấu trúc database ngay trong code và dễ dàng đồng bộ lịch sử thay đổi qua Git bằng Migrations.
+
+Slide 5: Bây giờ hãy nhìn vào màn hình máy tính để bắt đầu bước 1. Trong Visual Studio (hoặc VS Code), bạn tổ chức thư mục gọn gàng gồm Models, Data, và Controllers. Sau đó mở NuGet Package Manager, tìm và cài đặt 2 gói bắt buộc: Microsoft.EntityFrameworkCore.SqlServer để kết nối SQL Server, và Microsoft.EntityFrameworkCore.Tools để chạy các lệnh Migration.
+
+Slide 6: Cài xong package, bạn mở file appsettings.json lên và khai báo chuỗi kết nối ConnectionStrings. Ở đây mình đặt tên là DefaultConnection, trỏ Server về localhost, Database là ShopDb, bật Trusted_Connection=True để dùng quyền Windows, và nhớ thêm TrustServerCertificate=True để tránh lỗi bảo mật SSL khi chạy trên SQL Server mới ở máy cá nhân.
+
+Slide 7: Sang bước 2, mình tạo class Product trong thư mục Models gồm Id, Name, và Price. Tiếp theo tạo class AppDbContext kế thừa DbContext, khai báo thuộc tính DbSet<Product> Products. Cuối cùng, mở file Program.cs và gọi builder.Services.AddDbContext để đăng ký AppDbContext vào hệ thống Dependency Injection, giúp Controller có thể sử dụng được ngay.
+
+Slide 8: Bước 3 là phép màu của Code-First: Migrations! Bạn mở cửa sổ Terminal ngay trong IDE và gõ lệnh đầu tiên: dotnet ef migrations add InitialCreate. Ngay lập tức, thư mục Migrations sẽ xuất hiện chứa bản thiết kế bảng Products. Tiếp theo gõ lệnh thứ hai: dotnet ef database update, EF Core sẽ tự động kết nối và tạo bảng thật trong SQL Server.
+
+Slide 9: Để chắc chắn không làm "mù", bạn hãy mở SQL Server Management Studio (SSMS) hoặc Azure Data Studio lên kiểm tra. Trong mục Object Explorer, bạn sẽ thấy database ShopDb đã tự động xuất hiện cùng bảng dbo.Products, đầy đủ khóa chính Id (int), Name (nvarchar), và Price (decimal) y như class C# mình vừa viết.
+
+Slide 10: Bây giờ là bước 4: viết code CRUD trong ProductsController. Bạn inject AppDbContext vào constructor của Controller, rồi triển khai đủ 5 endpoint: POST để thêm mới bằng Add, GET để lấy tất cả bằng ToListAsync, GET theo id bằng FindAsync, PUT để cập nhật thuộc tính, và DELETE để xóa bằng Remove. Đừng quên gọi SaveChangesAsync ở các lệnh làm thay đổi dữ liệu nhé.
+
+Slide 11: Code xong rồi thì nhấn F5 chạy dự án để mở trình duyệt lên kiểm tra trên Swagger UI. Bạn bấm vào endpoint POST /api/Products, chọn Try it out, nhập tên sản phẩm như "Bàn phím cơ" và giá 1500000 rồi bấm Execute. Nếu hệ thống trả về mã 201 Created kèm dữ liệu JSON vừa tạo có Id tự tăng bằng 1, nghĩa là API đã chạy thành công!
+
+Slide 12: Nhưng khoan, dữ liệu đã thực sự nằm trong ổ cứng chưa? Hãy quay lại phần mềm SQL Server Management Studio, chuột phải vào bảng dbo.Products và chọn Select Top 1000 Rows. Kết quả hiện ra đúng dòng sản phẩm "Bàn phím cơ" vừa thêm từ Swagger! Từ giờ dù bạn có tắt Visual Studio hay khởi động lại máy, dữ liệu vẫn còn nguyên vẹn.
+
+Slide 13: Sau khi chạy được CRUD, hãy tập 3 thói quen tốt để API chạy mượt hơn ở dự án thật. Một là luôn dùng các hàm Async như ToListAsync và SaveChangesAsync để không làm nghẽn luồng xử lý. Hai là thêm AsNoTracking vào các API chỉ đọc GET để tiết kiệm RAM. Ba là luôn kiểm tra null trước khi sửa hoặc xóa để trả về mã lỗi 404 NotFound lịch sự.
+
+Slide 14: Đồng thời, hãy né ngay 3 lỗi kinh điển mà người mới rất hay vướng. Lỗi thứ nhất là quên gọi SaveChangesAsync nên code chạy êm ru mà database vẫn trống trơn. Lỗi thứ hai là thiếu TrustServerCertificate=True khiến kết nối bị từ chối. Và lỗi thứ ba là trả thẳng Entity ra ngoài API, rất dễ làm lộ cột nhạy cảm hoặc văng lỗi vòng lặp JSON.
+
+Slide 15: Tóm tắt lại toàn bộ quy trình 4 bước của Topic 21 để bạn dễ nhớ: Một, cài EF Core và cấu hình ConnectionString; Hai, tạo Model, DbContext và đăng ký DI; Ba, chạy Migrations add rồi database update và kiểm tra trên SSMS; Bốn, viết CRUD Controller và test trên Swagger UI.
+
+Slide 16: API của chúng ta đã lưu được dữ liệu vào SQL Server ngon lành rồi! Nhưng ở slide 14 mình có nhắc việc trả thẳng Entity ra ngoài API là rất rủi ro. Vậy giải pháp chuẩn kỹ sư Backend là gì? Đón xem Topic 22: DTOs & Validation trong ASP.NET Core Web API nhé! Nhớ thả tim và Follow kênh để không bỏ lỡ bài tiếp theo.
+
+#csharp #dotnet #dotnetcore #aspnetcore #efcore #sqlserver #backend #webapi #visualstudio #ssms #swagger #laptrinh #vibecoding

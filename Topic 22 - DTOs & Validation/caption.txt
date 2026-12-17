@@ -1,0 +1,35 @@
+Topic 22 - DTOs & Validation trong ASP.NET Core Web API (Chống lộ dữ liệu & Chặn input rác)
+
+Slide 1: Đừng nhận và trả thẳng Entity từ Database ra API nữa nếu không muốn lộ mật khẩu hay dính lỗ hổng phân quyền! Cùng làm chủ DTOs & Validation trong Topic 22 nhé.
+
+Slide 2: Dùng thẳng Entity dễ dính 3 rủi ro: Lộ cột nhạy cảm (PasswordHash, ImportPrice), lỗi Overposting (Client gửi lén isAdmin=true) và trói chặt API vào cấu trúc DB.
+
+Slide 3: Giải pháp là DTO (Data Transfer Object): class trung gian tách biệt giao tiếp Client và Database. Request DTO (vào) → Map Entity (lưu DB) → Map Response DTO (ra).
+
+Slide 4: Phân biệt 3 vai trò: Entity (Models/) giữ mọi cột DB; Request DTO nhận input (không có Id khi tạo); Response DTO chỉ trả thông tin an toàn cho UI.
+
+Slide 5: Trong Visual Studio (ShopApi), thêm thư mục DTOs: CreateProductDto, UpdateProductDto, ProductResponseDto. Chỉ nhận Name & Price để API tự bỏ qua trường thừa.
+
+Slide 6: Mapping dữ liệu: nên dùng Manual Mapping hoặc Extension Method (ToResponseDto) để đảm bảo minh bạch, hiệu năng tối đa và dễ debug hơn AutoMapper lúc mới học.
+
+Slide 7: Validation — Đừng bao giờ tin dữ liệu từ Client! Postman/Swagger có thể vượt qua Frontend, nên Backend phải chặn rác ngay từ cửa và trả mã 400 Bad Request.
+
+Slide 8: Cách 1 — Data Annotations (có sẵn trong .NET): gắn [Required], [StringLength], [Range], [EmailAddress] trực tiếp lên Request DTO kèm thông báo lỗi tiếng Việt.
+
+Slide 9: Nhờ [ApiController] trên Controller, ASP.NET Core tự động kiểm tra Data Annotations và trả về HTTP 400 Bad Request kèm JSON chi tiết từng lỗi trên Swagger UI.
+
+Slide 10: Cách 2 — FluentValidation (từ NuGet): tách toàn bộ rule kiểm tra ra file Validator riêng, giữ class DTO sạch sẽ và rất dễ viết Unit Test cho dự án lớn.
+
+Slide 11: Tạo CreateProductValidator kế thừa AbstractValidator<CreateProductDto>, viết RuleFor(...).NotEmpty().Length(3,100), dùng .When() cho rule chéo và đăng ký trong Program.cs.
+
+Slide 12: Chọn cách nào? Data Annotations hợp với CRUD nhỏ, rule đơn giản. FluentValidation vượt trội cho dự án thực tế cần điều kiện chéo hoặc check async xuống DB.
+
+Slide 13: Ghép trong POST ProductsController: Nhận CreateProductDto → ValidateAsync (trả 400 nếu sai) → Map sang Entity lưu SQL Server → Trả 201 Created với Response DTO.
+
+Slide 14: Né 3 lỗi phổ biến: Dùng chung 1 DTO cho Request & Response; Quên [ApiController]/ValidateAsync; Quên dùng .Select() sang DTO trong LINQ khi GET danh sách.
+
+Slide 15: Tổng kết Topic 22: Tách Request/Response DTO; Map minh bạch; Chặn rác với Data Annotations/FluentValidation; Dùng .Select() khi GET & trả 400 khi sai input.
+
+Slide 16: Controller hiện vẫn hơi ôm đồm khi vừa validate vừa gọi AppDbContext. Đón xem Topic 23: Dependency Injection & Repository/Service Pattern để tách Controller siêu mỏng nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #webapi #dto #validation #fluentvalidation #backend #laptrinh #cleanarchitecture #swagger #vibecoding

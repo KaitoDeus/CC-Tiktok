@@ -1,0 +1,1096 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Topic 21: EF Core &amp; SQL Server (Slides 2–16)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-canvas: #f7f8fa;
+      --bg-card: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --cyan: #0891b2;
+      --cyan-soft: #ecfeff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+      --code-bg: #1e293b;
+      --code-text: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    .toolbar {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+    }
+
+    .toolbar-title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toolbar-badge {
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--blue); border-color: var(--blue); }
+
+    .page-indicator {
+      font-size: 13px;
+      font-weight: 600;
+      color: #cbd5e1;
+      min-width: 72px;
+      text-align: center;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .slide {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: var(--bg-canvas);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      padding: 34px 48px 38px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .slide-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--blue);
+      background: var(--blue-soft);
+      border: 1px solid #bfdbfe;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    h1 {
+      font-size: 31px;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .lead-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .lead-list li {
+      font-size: 16.5px;
+      color: var(--text-body);
+      line-height: 1.5;
+      padding-left: 20px;
+      position: relative;
+    }
+
+    .lead-list li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--blue);
+      font-weight: 800;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+
+    .accent-top-blue { border-top: 4px solid var(--blue); }
+    .accent-top-violet { border-top: 4px solid var(--violet); }
+    .accent-top-cyan { border-top: 4px solid var(--cyan); }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-text { font-size: 15px; color: var(--text-body); line-height: 1.5; }
+
+    .flow-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 10px 0 20px;
+    }
+
+    .flow-node {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 18px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    .flow-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+
+    .pill-gradient {
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .callout {
+      background: var(--blue-soft);
+      border-left: 4px solid var(--blue);
+      border-radius: 10px;
+      padding: 13px 18px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1e3a8a;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-card);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    th, td {
+      padding: 15px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    th { background: #f1f5f9; font-weight: 700; color: var(--text-main); }
+    th.highlight-col { background: var(--blue-soft); color: var(--blue); }
+    td.highlight-col { background: #f8fbff; font-weight: 500; }
+    tr:last-child td { border-bottom: none; }
+
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #94a3b8; }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.88em;
+      font-weight: 600;
+    }
+
+    /* Desktop Window Mockups */
+    .win {
+      background: #1e1e2e;
+      border-radius: 12px;
+      border: 1px solid #313244;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .win-light {
+      background: #ffffff;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .win-bar {
+      background: #181825;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #313244;
+    }
+
+    .win-bar-light {
+      background: #f1f5f9;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .dots { display: flex; gap: 6px; align-items: center; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .d-red { background: #f38ba8; }
+    .d-yel { background: #f9e2af; }
+    .d-grn { background: #a6e3a1; }
+
+    .win-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: #a6adc8;
+      font-weight: 600;
+    }
+
+    .win-title-light {
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    .tree {
+      padding: 14px 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: #cdd6f4;
+      line-height: 1.7;
+    }
+
+    .tree-folder { color: #89b4fa; font-weight: 600; }
+    .tree-file { color: #a6e3a1; }
+    .tree-new { color: #f9e2af; font-weight: 600; }
+
+    .nuget-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: #252538;
+      border: 1px solid #383852;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    .nuget-name { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #f8fafc; font-weight: 600; }
+    .nuget-sub { font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+    .nuget-badge {
+      background: #064e3b;
+      color: #6ee7b7;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    /* SSMS UI */
+    .ssms-split { display: grid; grid-template-columns: 320px 1fr; height: 340px; }
+    .ssms-left {
+      background: #f8fafc;
+      border-right: 1px solid #cbd5e1;
+      padding: 12px 14px;
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 13px;
+      color: #1e293b;
+      line-height: 1.75;
+    }
+    .ssms-right { padding: 16px 20px; background: #fff; }
+    .ssms-grid-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      border: 1px solid #cbd5e1;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    .ssms-grid-table th { background: #e2e8f0; padding: 8px 12px; font-size: 12px; }
+    .ssms-grid-table td { padding: 8px 12px; font-size: 12.5px; }
+
+    /* Swagger UI */
+    .swagger-header {
+      background: #1b1b1b;
+      color: #89bf04;
+      padding: 8px 16px;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .swagger-box {
+      border: 1px solid #49cc90;
+      background: #e8f8f0;
+      border-radius: 8px;
+      margin: 12px 16px;
+      overflow: hidden;
+    }
+    .swagger-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #daf3e6;
+      border-bottom: 1px solid #49cc90;
+    }
+    .sw-post {
+      background: #49cc90;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 4px;
+      margin-right: 10px;
+    }
+
+    /* CRUD List & Stack */
+    .crud-list { display: flex; flex-direction: column; gap: 9px; }
+    .crud-row {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 10px;
+    }
+    .method-pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+      padding: 4px 10px; border-radius: 6px; min-width: 94px; text-align: center;
+    }
+    .m-post { background: var(--green-soft); color: var(--green); }
+    .m-get { background: var(--blue-soft); color: var(--blue); }
+    .m-get1 { background: var(--cyan-soft); color: var(--cyan); }
+    .m-put { background: var(--amber-soft); color: var(--amber); }
+    .m-del { background: var(--rose-soft); color: var(--rose); }
+    .crud-label { font-size: 14px; font-weight: 700; min-width: 80px; }
+    .crud-code { font-family: 'JetBrains Mono', monospace; font-size: 12.8px; color: var(--text-body); }
+
+    .stack-list { display: flex; flex-direction: column; gap: 13px; }
+    .stack-item {
+      display: flex; align-items: flex-start; gap: 16px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 15px 18px;
+    }
+    .num-badge {
+      width: 30px; height: 30px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; flex-shrink: 0;
+    }
+    .nb-green { background: var(--green-soft); color: var(--green); }
+    .nb-rose { background: var(--rose-soft); color: var(--rose); }
+    .nb-blue { background: var(--blue-soft); color: var(--blue); }
+
+    .step-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .step-box {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    .teaser-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
+      border: 1px solid #c7d2fe; border-radius: 16px;
+      padding: 30px 34px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .teaser-badge {
+      display: inline-block; align-self: flex-start;
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      color: #fff; font-size: 13px; font-weight: 700;
+      padding: 6px 14px; border-radius: 999px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; padding: 42px 58px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 21</span>
+      <span>EF Core &amp; SQL Server — Slides 2–16 (Có mockup thực tế Desktop)</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 16</span>
+      <button id="btnNext">Sau →</button>
+      <button id="btnMode">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage" id="stage">
+
+    <!-- SLIDE 2 -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 16</span></div>
+      <div class="slide-body">
+        <h1>Entity Framework Core (EF Core) là gì?</h1>
+        <ul class="lead-list">
+          <li>Là <strong>ORM (Object-Relational Mapper)</strong> chính chủ từ Microsoft cho .NET.</li>
+          <li>Giúp lập trình viên thao tác Database bằng <strong>code C# &amp; LINQ</strong> thay vì viết tay hàng loạt câu lệnh SQL.</li>
+        </ul>
+        <div class="flow-row">
+          <div class="flow-node">
+            <div class="flow-icon" style="background: var(--blue-soft); color: var(--blue);">{ }</div>
+            <div class="card-title" style="justify-content:center;">C# Object (Product)</div>
+            <div class="card-text">Lập trình hướng đối tượng quen thuộc</div>
+          </div>
+          <div><span class="pill-gradient">EF Core (Dịch tự động) →</span></div>
+          <div class="flow-node">
+            <div class="flow-icon" style="background: var(--violet-soft); color: var(--violet);">DB</div>
+            <div class="card-title" style="justify-content:center;">SQL Table (Products)</div>
+            <div class="card-text">Lưu trữ bền vững trên SQL Server</div>
+          </div>
+        </div>
+        <div class="callout">💡 Bạn viết C#, EF Core tự dịch sang T-SQL tối ưu gửi xuống SQL Server.</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 16</span></div>
+      <div class="slide-body">
+        <h1>3 mảnh ghép cốt lõi cần nắm</h1>
+        <div class="grid-3">
+          <div class="card accent-top-blue">
+            <div class="card-title">1. Entity (Model)</div>
+            <p class="card-text">Class C# đại diện cho <strong>1 bảng (Table)</strong> trong database. Mỗi property tương ứng với 1 cột dữ liệu.</p>
+          </div>
+          <div class="card accent-top-violet">
+            <div class="card-title">2. DbContext</div>
+            <p class="card-text">Đóng vai trò <strong>"cầu nối"</strong> quản lý phiên làm việc, kết nối DB và theo dõi mọi thay đổi dữ liệu.</p>
+          </div>
+          <div class="card accent-top-cyan">
+            <div class="card-title">3. DbSet&lt;T&gt;</div>
+            <p class="card-text">Đại diện cho <strong>tập hợp các dòng dữ liệu</strong> của một bảng, cho phép dùng LINQ để truy vấn, thêm, sửa, xóa.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 16</span></div>
+      <div class="slide-body">
+        <h1>Code-First vs Database-First: Chọn hướng nào?</h1>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 22%;">Tiêu chí</th>
+              <th class="highlight-col" style="width: 39%;">Code-First (Khuyên dùng)</th>
+              <th style="width: 39%;">Database-First</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Cách làm</strong></td>
+              <td class="highlight-col">Viết C# Class trước → tự sinh bảng SQL</td>
+              <td>Tạo bảng SQL trước → sinh ngược C# Class</td>
+            </tr>
+            <tr>
+              <td><strong>Quản lý phiên bản</strong></td>
+              <td class="highlight-col">Dễ dàng đồng bộ qua <strong>Migrations</strong> trên Git</td>
+              <td>Khó đồng bộ hơn khi làm việc nhóm</td>
+            </tr>
+            <tr>
+              <td><strong>Phù hợp</strong></td>
+              <td class="highlight-col">Dự án mới, người mới học Web API từ đầu</td>
+              <td>Hệ thống cũ đã có sẵn DB phức tạp</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 5 (DESKTOP MOCKUP: VS Solution Explorer & NuGet) -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 16</span></div>
+      <div class="slide-body">
+        <h1>Bước 1: Tổ chức Project &amp; Cài NuGet Packages</h1>
+        <div class="grid-2">
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Visual Studio — Solution Explorer</span>
+            </div>
+            <div class="tree">
+              <div>📁 <span class="tree-folder">ShopApi</span></div>
+              <div>&nbsp;&nbsp;├── 📁 <span class="tree-folder">Controllers</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;└── 📄 <span class="tree-file">ProductsController.cs</span></div>
+              <div>&nbsp;&nbsp;├── 📁 <span class="tree-folder">Data</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;└── 📄 <span class="tree-file">AppDbContext.cs</span></div>
+              <div>&nbsp;&nbsp;├── 📁 <span class="tree-folder">Models</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;└── 📄 <span class="tree-file">Product.cs</span></div>
+              <div>&nbsp;&nbsp;├── ⚙️ <span class="tree-new">appsettings.json</span></div>
+              <div>&nbsp;&nbsp;└── 📄 <span class="tree-new">Program.cs</span></div>
+            </div>
+          </div>
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">NuGet Package Manager</span>
+            </div>
+            <div style="padding: 16px;">
+              <div class="nuget-row">
+                <div>
+                  <div class="nuget-name">Microsoft.EntityFrameworkCore.SqlServer</div>
+                  <div class="nuget-sub">Provider kết nối SQL Server</div>
+                </div>
+                <span class="nuget-badge">Installed ✓</span>
+              </div>
+              <div class="nuget-row" style="margin-bottom:0;">
+                <div>
+                  <div class="nuget-name">Microsoft.EntityFrameworkCore.Tools</div>
+                  <div class="nuget-sub">Hỗ trợ chạy lệnh Migrations</div>
+                </div>
+                <span class="nuget-badge">Installed ✓</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 16</span></div>
+      <div class="slide-body">
+        <h1>Cấu hình Connection String trong <code class="inline">appsettings.json</code></h1>
+        <div class="win">
+          <div class="win-bar">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title">appsettings.json — Editor</span>
+          </div>
+          <pre style="border-radius:0; font-size:14.5px; padding:22px 24px;">{
+  <span class="str">"Logging"</span>: { <span class="str">"LogLevel"</span>: { <span class="str">"Default"</span>: <span class="str">"Information"</span> } },
+  <span class="str">"ConnectionStrings"</span>: {
+    <span class="str">"DefaultConnection"</span>: <span class="str">"Server=localhost;Database=ShopDb;Trusted_Connection=True;TrustServerCertificate=True;"</span>
+  }
+}</pre>
+        </div>
+        <div class="callout" style="margin-top: 16px;">
+          🔑 Nhớ thêm <code class="inline">TrustServerCertificate=True;</code> khi chạy SQL Server mới trên máy local để tránh lỗi SSL.
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7 -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 16</span></div>
+      <div class="slide-body">
+        <h1>Bước 2: Tạo Model, DbContext &amp; Đăng ký DI</h1>
+        <div class="grid-2" style="align-items: stretch;">
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Product.cs &amp; AppDbContext.cs</span>
+            </div>
+            <pre style="flex:1; border-radius:0;"><span class="kw">public class</span> <span class="ty">Product</span> {
+    <span class="kw">public int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; }
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; } = <span class="str">""</span>;
+    <span class="kw">public decimal</span> Price { <span class="kw">get</span>; <span class="kw">set</span>; }
+}
+
+<span class="kw">public class</span> <span class="ty">AppDbContext</span> : <span class="ty">DbContext</span> {
+    <span class="kw">public</span> <span class="fn">AppDbContext</span>(<span class="ty">DbContextOptions</span>&lt;<span class="ty">AppDbContext</span>&gt; options)
+        : <span class="kw">base</span>(options) {}
+    <span class="kw">public</span> <span class="ty">DbSet</span>&lt;<span class="ty">Product</span>&gt; Products =&gt; Set&lt;<span class="ty">Product</span>&gt;();
+}</pre>
+          </div>
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Program.cs (Đăng ký DI)</span>
+            </div>
+            <pre style="flex:1; border-radius:0;"><span class="cm">// Đăng ký AppDbContext vào DI Container</span>
+builder.Services.<span class="fn">AddDbContext</span>&lt;<span class="ty">AppDbContext</span>&gt;(options =&gt;
+    options.<span class="fn">UseSqlServer</span>(
+        builder.Configuration.<span class="fn">GetConnectionString</span>(
+            <span class="str">"DefaultConnection"</span>
+        )
+    )
+);</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8 (DESKTOP MOCKUP: Terminal Migrations) -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 16</span></div>
+      <div class="slide-body">
+        <h1>Bước 3: Chạy Migrations trên Terminal</h1>
+        <div class="grid-2" style="grid-template-columns: 1.45fr 1fr;">
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Terminal — PowerShell (ShopApi)</span>
+            </div>
+            <pre style="border-radius:0; font-size:12.8px; line-height:1.6;"><span class="cm">PS D:\ShopApi&gt;</span> <span class="ty">dotnet ef migrations add InitialCreate</span>
+Build started...
+Build succeeded.
+<span class="str">Done.</span> To undo this action, use 'ef migrations remove'
+
+<span class="cm">PS D:\ShopApi&gt;</span> <span class="ty">dotnet ef database update</span>
+Build started...
+Build succeeded.
+Applying migration '20261204_InitialCreate'.
+<span class="str">Done.</span></pre>
+          </div>
+          <div class="win">
+            <div class="win-bar">
+              <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+              <span class="win-title">Tự động sinh thư mục</span>
+            </div>
+            <div class="tree" style="font-size:12.5px;">
+              <div>📁 <span class="tree-folder">ShopApi</span></div>
+              <div>&nbsp;&nbsp;├── 📁 <span class="tree-new">Migrations</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;├── 📄 <span class="tree-file">..._InitialCreate.cs</span></div>
+              <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;└── 📄 <span class="tree-file">AppDbContextModelSnapshot.cs</span></div>
+              <div style="margin-top:12px; color:#94a3b8; font-family:'Inter',sans-serif; font-size:13px;">
+                EF Core tự tạo file lịch sử cấu trúc bảng và đẩy thẳng lên SQL Server!
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9 (DESKTOP MOCKUP: SSMS Object Explorer) -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 16</span></div>
+      <div class="slide-body">
+        <h1>Kiểm tra bảng vừa sinh trong SQL Server (SSMS)</h1>
+        <div class="win-light">
+          <div class="win-bar-light">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title-light">SQL Server Management Studio (SSMS) — Object Explorer</span>
+          </div>
+          <div class="ssms-split">
+            <div class="ssms-left">
+              <div>🖥️ <strong>localhost (SQL Server)</strong></div>
+              <div>&nbsp;&nbsp;└── 🗄️ <strong>Databases</strong></div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── 🛢️ <strong style="color:var(--blue);">ShopDb</strong></div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── 📁 Tables</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── 📋 __EFMigrationsHistory</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── 📋 <strong style="color:var(--green);">dbo.Products</strong></div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── 🔑 Id (PK, int)</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── 🔤 Name (nvarchar)</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── 💲 Price (decimal)</div>
+            </div>
+            <div class="ssms-right">
+              <div style="font-weight:700; font-size:14px; margin-bottom:10px;">Cấu trúc bảng <code class="inline">dbo.Products</code> vừa được tạo tự động:</div>
+              <table class="ssms-grid-table">
+                <thead>
+                  <tr><th>Column Name</th><th>Data Type</th><th>Allow Nulls</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>🔑 <strong>Id</strong> (Identity)</td><td>int</td><td>☐ No</td></tr>
+                  <tr><td><strong>Name</strong></td><td>nvarchar(max)</td><td>☐ No</td></tr>
+                  <tr><td><strong>Price</strong></td><td>decimal(18, 2)</td><td>☐ No</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10 -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 16</span></div>
+      <div class="slide-body">
+        <h1>Bước 4: Triển khai 5 API CRUD trong Controller</h1>
+        <div class="crud-list">
+          <div class="crud-row">
+            <span class="method-pill m-post">POST</span>
+            <span class="crud-label">Create</span>
+            <span class="crud-code">_context.Products.Add(product); await _context.SaveChangesAsync();</span>
+          </div>
+          <div class="crud-row">
+            <span class="method-pill m-get">GET</span>
+            <span class="crud-label">Read All</span>
+            <span class="crud-code">await _context.Products.AsNoTracking().ToListAsync();</span>
+          </div>
+          <div class="crud-row">
+            <span class="method-pill m-get1">GET /{id}</span>
+            <span class="crud-label">Read One</span>
+            <span class="crud-code">await _context.Products.FindAsync(id);</span>
+          </div>
+          <div class="crud-row">
+            <span class="method-pill m-put">PUT /{id}</span>
+            <span class="crud-label">Update</span>
+            <span class="crud-code">Cập nhật thuộc tính → await _context.SaveChangesAsync();</span>
+          </div>
+          <div class="crud-row">
+            <span class="method-pill m-del">DELETE /{id}</span>
+            <span class="crud-label">Delete</span>
+            <span class="crud-code">_context.Products.Remove(product); await _context.SaveChangesAsync();</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11 (DESKTOP MOCKUP: Swagger UI) -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 16</span></div>
+      <div class="slide-body">
+        <h1>Chạy thử &amp; Test API thực tế trên Swagger UI</h1>
+        <div class="win-light">
+          <div class="win-bar-light">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title-light">🌐 https://localhost:7142/swagger/index.html</span>
+          </div>
+          <div class="swagger-header">
+            <span>Swagger UI — ShopApi v1</span>
+            <span style="color:#cbd5e1; font-size:12px;">OpenAPI 3.0</span>
+          </div>
+          <div class="swagger-box">
+            <div class="swagger-bar">
+              <div><span class="sw-post">POST</span><strong style="font-family:'JetBrains Mono',monospace; font-size:13.5px;">/api/Products</strong></div>
+              <span style="background:#2563eb; color:#fff; font-size:12px; font-weight:700; padding:4px 12px; border-radius:4px;">Execute ✓</span>
+            </div>
+            <div class="grid-2" style="padding:12px 14px; gap:14px;">
+              <div>
+                <div style="font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Request body (application/json)</div>
+                <pre style="font-size:12.5px; padding:10px 12px;">{
+  <span class="str">"name"</span>: <span class="str">"Bàn phím cơ"</span>,
+  <span class="str">"price"</span>: 1500000
+}</pre>
+              </div>
+              <div>
+                <div style="font-size:12px; font-weight:700; margin-bottom:6px; color:#059669;">Server response — Code: 201 Created</div>
+                <pre style="font-size:12.5px; padding:10px 12px;">{
+  <span class="str">"id"</span>: 1,
+  <span class="str">"name"</span>: <span class="str">"Bàn phím cơ"</span>,
+  <span class="str">"price"</span>: 1500000
+}</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12 (DESKTOP MOCKUP: SSMS Query Result) -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 16</span></div>
+      <div class="slide-body">
+        <h1>Xác nhận dữ liệu lưu thật trong SQL Server</h1>
+        <div class="win-light">
+          <div class="win-bar-light">
+            <div class="dots"><span class="dot d-red"></span><span class="dot d-yel"></span><span class="dot d-grn"></span></div>
+            <span class="win-title-light">SSMS — SQLQuery1.sql (localhost.ShopDb)</span>
+          </div>
+          <div style="padding: 14px 18px; border-bottom: 1px solid #cbd5e1; background:#f8fafc;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="background:#059669; color:#fff; font-size:12px; font-weight:700; padding:4px 12px; border-radius:5px;">▶ Execute</span>
+              <span style="font-size:12px; color:#64748b;">ShopDb</span>
+            </div>
+            <pre style="font-size:13.5px; padding:12px 14px;"><span class="kw">SELECT TOP</span> (1000) [Id], [Name], [Price]
+<span class="kw">FROM</span> [ShopDb].[dbo].[Products];</pre>
+          </div>
+          <div style="padding: 14px 18px; background:#fff;">
+            <div style="font-size:12px; font-weight:700; color:#475569; margin-bottom:8px;">Results</div>
+            <table class="ssms-grid-table">
+              <thead>
+                <tr><th style="width:60px;"></th><th>Id</th><th>Name</th><th>Price</th></tr>
+              </thead>
+              <tbody>
+                <tr style="background:#ecfdf5;">
+                  <td style="color:#64748b;">1</td>
+                  <td><strong>1</strong></td>
+                  <td>Bàn phím cơ</td>
+                  <td>1500000.00</td>
+                </tr>
+              </tbody>
+            </table>
+            <div style="font-size:12px; color:#059669; font-weight:600; margin-top:10px;">✓ Query executed successfully. (1 row affected)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 13 -->
+    <section class="slide" data-num="13">
+      <div class="slide-header"><span class="slide-num">13 / 16</span></div>
+      <div class="slide-body">
+        <h1>3 thói quen tốt giúp API chạy mượt</h1>
+        <div class="stack-list">
+          <div class="stack-item">
+            <span class="num-badge nb-green">1</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Luôn dùng <code class="inline">Async</code></div>
+              <div class="card-text">Dùng <code class="inline">ToListAsync()</code>, <code class="inline">FirstOrDefaultAsync()</code>, <code class="inline">SaveChangesAsync()</code> để không làm nghẽn thread khi có nhiều request.</div>
+            </div>
+          </div>
+          <div class="stack-item">
+            <span class="num-badge nb-green">2</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Dùng <code class="inline">.AsNoTracking()</code> cho lệnh chỉ đọc (GET)</div>
+              <div class="card-text">Giảm RAM và tăng tốc truy vấn vì EF Core không cần theo dõi thay đổi của object.</div>
+            </div>
+          </div>
+          <div class="stack-item">
+            <span class="num-badge nb-green">3</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Kiểm tra <code class="inline">null</code> trước khi Update / Delete</div>
+              <div class="card-text">Trả về <code class="inline">NotFound()</code> (HTTP 404) rõ ràng thay vì để app văng lỗi <code class="inline">NullReferenceException</code>.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 14 -->
+    <section class="slide" data-num="14">
+      <div class="slide-header"><span class="slide-num">14 / 16</span></div>
+      <div class="slide-body">
+        <h1>3 lỗi "kinh điển" người mới hay gặp</h1>
+        <div class="stack-list">
+          <div class="stack-item">
+            <span class="num-badge nb-rose">!</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Quên gọi <code class="inline">SaveChangesAsync()</code></div>
+              <div class="card-text">Code chạy không báo lỗi, nhưng mở SQL Server lên... hoàn toàn không thấy dữ liệu mới đâu!</div>
+            </div>
+          </div>
+          <div class="stack-item">
+            <span class="num-badge nb-rose">!</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Lỗi SSL Certificate trên SQL Server mới</div>
+              <div class="card-text">Thiếu <code class="inline">TrustServerCertificate=True;</code> trong Connection String khi chạy ở môi trường local.</div>
+            </div>
+          </div>
+          <div class="stack-item">
+            <span class="num-badge nb-rose">!</span>
+            <div>
+              <div class="card-title" style="margin-bottom:4px;">Trả thẳng <code class="inline">Entity</code> ra ngoài API</div>
+              <div class="card-text">Dễ làm lộ cột nhạy cảm hoặc gây lỗi vòng lặp JSON khi bảng có quan hệ với bảng khác.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 15 -->
+    <section class="slide" data-num="15">
+      <div class="slide-header"><span class="slide-num">15 / 16</span></div>
+      <div class="slide-body">
+        <h1>Tổng kết Topic 21: Quy trình 4 bước chuẩn</h1>
+        <div class="step-grid">
+          <div class="step-box accent-top-blue">
+            <span class="num-badge nb-blue">1</span>
+            <div class="card-title" style="font-size:17px;">Cài đặt &amp; Kết nối</div>
+            <p class="card-text" style="font-size:14.5px;">Cài EF Core SQL Server + cấu hình <code class="inline">ConnectionString</code>.</p>
+          </div>
+          <div class="step-box accent-top-violet">
+            <span class="num-badge nb-blue">2</span>
+            <div class="card-title" style="font-size:17px;">Model &amp; DbContext</div>
+            <p class="card-text" style="font-size:14.5px;">Tạo Entity, <code class="inline">AppDbContext</code> và đăng ký DI trong <code class="inline">Program.cs</code>.</p>
+          </div>
+          <div class="step-box accent-top-cyan">
+            <span class="num-badge nb-blue">3</span>
+            <div class="card-title" style="font-size:17px;">Migrations &amp; SSMS</div>
+            <p class="card-text" style="font-size:14.5px;"><code class="inline">migrations add</code> → <code class="inline">database update</code> &amp; kiểm tra bảng.</p>
+          </div>
+          <div class="step-box accent-top-blue">
+            <span class="num-badge nb-blue">4</span>
+            <div class="card-title" style="font-size:17px;">CRUD &amp; Swagger</div>
+            <p class="card-text" style="font-size:14.5px;">Viết 5 endpoint CRUD + test trực tiếp trên Swagger UI.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 16 -->
+    <section class="slide" data-num="16">
+      <div class="slide-header"><span class="slide-num">16 / 16</span></div>
+      <div class="slide-body">
+        <h1>Hẹn gặp ở Topic 22! 🚀</h1>
+        <div class="teaser-card">
+          <span class="teaser-badge">TIẾP THEO TRÊN KÊNH</span>
+          <p style="font-size:20px; font-weight:600; color:var(--text-main); line-height:1.45;">
+            “API đã lưu được dữ liệu vào SQL Server! Nhưng cho người dùng gửi và nhận trực tiếp Entity Model có thực sự an toàn?”
+          </p>
+          <div style="font-size:24px; font-weight:800; color:var(--blue);">
+            Topic 22: DTOs &amp; Validation trong ASP.NET Core Web API
+          </div>
+          <p class="card-text" style="font-size:16.5px;">
+            Tách dữ liệu vào/ra chuẩn chỉnh và chặn dữ liệu rác ngay từ cửa! Nhấn Follow để không bỏ lỡ nhé.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 16`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Chế độ từng slide' : 'Xem tất cả';
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        if (current < slides.length - 1) { current++; render(); }
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (current > 0) { current--; render(); }
+      }
+    });
+
+    const exportParam = new URLSearchParams(window.location.search).get('export');
+    if (exportParam) {
+      const idx = slides.findIndex(s => parseInt(s.dataset.num, 10) === parseInt(exportParam, 10));
+      if (idx >= 0) current = idx;
+      document.body.classList.add('export-mode');
+    }
+
+    render();
+  </script>
+</body>
+</html>

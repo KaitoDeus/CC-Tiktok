@@ -1,0 +1,31 @@
+[serious] Đừng nhận và trả thẳng Entity từ Database ra API nữa, nếu bạn không muốn lộ mật khẩu hoặc để hacker tự sửa quyền Admin. [short pause] [enthusiastic] Chào mừng bạn đến với Topic 22 tự học .NET: cùng mình làm chủ DTOs và Validation để bảo vệ ASP.NET Core Web API nhé.
+
+[calm] Ở bài trước, API đã lưu được dữ liệu xuống SQL Server. Nhưng nếu Client gửi và nhận trực tiếp Entity, bạn sẽ dính ngay 3 rủi ro: lộ cột nhạy cảm như PasswordHash hay giá nhập, lỗ hổng Overposting khi họ gửi lén IsAdmin bằng true, và API bị trói chặt vào cấu trúc bảng Database.
+
+[confident] Giải pháp chuẩn là DTO, viết tắt của Data Transfer Object. Hiểu đơn giản, DTO là class C# trung gian chỉ chứa đúng thuộc tính cần nhận vào hoặc trả ra. Client gửi qua Request DTO, Backend Map sang Entity để lưu DB, rồi Map sang Response DTO để trả kết quả sạch về cho người dùng.
+
+[thoughtful] Hãy tách rạch ròi 3 vai trò: Entity nằm trong thư mục Models, đại diện cho bảng SQL và giữ các cột nội bộ. Request DTO chỉ nhận dữ liệu đầu vào khi tạo hoặc sửa, không chứa Id. Còn Response DTO chỉ phơi bày thông tin an toàn mà giao diện thực sự cần.
+
+[calm] Nhìn vào màn hình Visual Studio, từ project ShopApi bài trước, mình thêm thư mục DTOs gồm CreateProductDto, UpdateProductDto và ProductResponseDto. Trong CreateProductDto chỉ có Name và Price, nên dù Client có cố gửi thừa Id hay ImportPrice, API cũng hoàn toàn bỏ qua.
+
+[confident] Để chuyển đổi giữa DTO và Entity, với người mới và dự án cần tốc độ, mình khuyên dùng Manual Mapping qua Extension Method như ToResponseDto. Cách này cực kỳ minh bạch, hiệu năng tối đa và dễ debug hơn hẳn việc lạm dụng AutoMapper ngay từ đầu.
+
+[serious] Tách DTO rồi, nhưng lỡ người dùng gửi tên rỗng hay giá âm thì sao? [short pause] Nguyên tắc vàng là đừng bao giờ tin dữ liệu từ Client. Frontend check kỹ đến đâu vẫn dễ bị qua mặt bằng Postman hay Swagger, nên Backend phải chặn rác ngay từ cửa và trả mã 400 Bad Request.
+
+[calm] Cách 1 nhanh nhất là dùng Data Annotations có sẵn trong .NET. Bạn chỉ cần gắn các thẻ như Required để bắt buộc nhập, StringLength để giới hạn độ dài tên sản phẩm, và Range để ép giá tiền từ một nghìn đến một trăm triệu kèm thông báo lỗi tiếng Việt.
+
+[excited] Nhờ thẻ ApiController trên Controller, ASP.NET Core tự động kiểm tra Data Annotations trước khi vào code xử lý. Trên Swagger UI, khi mình gửi tên rỗng và giá âm, API lập tức chặn lại và trả về mã 400 Bad Request kèm chi tiết từng lỗi mà không cần viết thêm dòng if nào.
+
+[thoughtful] Khi dự án lớn lên với nhiều điều kiện phức tạp, nhồi thẻ lên DTO sẽ làm code rất rối. Lúc này hãy dùng cách 2: cài thư viện FluentValidation từ NuGet. Nó giúp tách toàn bộ luật kiểm tra ra file Validator riêng, giữ class DTO sạch sẽ và cực kỳ dễ viết Unit Test.
+
+[calm] Trong file CreateProductValidator kế thừa AbstractValidator, bạn viết rule đọc như tiếng Anh: Name NotEmpty, Length từ 3 đến 100, hay Price GreaterThan 0. Bạn còn dùng được hàm When để kiểm tra chéo giá khuyến mãi, rồi đăng ký tự động trong Program.cs chỉ với một dòng code.
+
+[confident] Chọn cách nào cho hợp lý? Nếu làm CRUD nhỏ với các rule đơn giản như kiểm tra rỗng hay độ dài, Data Annotations có sẵn là quá đủ nhanh gọn. Còn ở dự án thực tế vừa và lớn, có điều kiện chéo giữa nhiều trường hoặc cần gọi DB kiểm tra trùng, FluentValidation vượt trội hơn hẳn.
+
+[enthusiastic] Hãy ghép lại trong hàm POST của ProductsController. Bước một, nhận CreateProductDto. Bước hai, gọi ValidateAsync và trả 400 nếu sai. Bước ba, Map sang Entity lưu SQL Server. Cuối cùng, Map sang ProductResponseDto và trả mã 201 Created sạch đẹp trên Swagger.
+
+[serious] Hãy tránh ngay 3 lỗi phổ biến này: một là dùng chung một DTO cho cả Request lẫn Response; hai là quên ApiController hoặc quên gọi ValidateAsync khiến dữ liệu rác lọt xuống DB; và ba là khi GET danh sách, nhớ dùng Select trong LINQ để SQL không kéo thừa cột nhạy cảm.
+
+[confident] Tóm tắt 4 nguyên tắc Topic 22: Một, tách riêng Request và Response DTO, giữ kín Entity; Hai, Map dữ liệu minh bạch; Ba, chặn rác với Data Annotations hoặc FluentValidation; Bốn, dùng Select khi GET và trả lỗi 400 chuẩn chỉnh khi sai input.
+
+[curious] API đã biết tự bảo vệ dữ liệu rồi, nhưng bạn có thấy ProductsController đang hơi ôm đồm khi vừa validate vừa gọi thẳng AppDbContext không? [short pause] [enthusiastic] Đón xem Topic 23 về Dependency Injection và Repository, Service Pattern để tách Controller siêu mỏng nhé! Nhớ thả tim và Follow kênh.
