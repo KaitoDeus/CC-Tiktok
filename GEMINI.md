@@ -29,3 +29,5 @@
    - **Python 3.13.5** (`PIL`, `cv2`) for image margin/QA validation and optional video frame rendering.
    - **FFmpeg:** Under `C:\Users\kenka\AppData\Local\CapCut\Apps\*\ffmpeg.exe` (supports `atempo`, `silencedetect`, `-c:v h264_mf`, `-c:a aac`).
    - **AI Video CLI (`belt` — `inference.sh`):** Required only for `ai-video-generation` / `image-to-video` commands (`belt app run ...`). **Status:** Not yet installed on this machine — install via `irm https://cli.inference.sh/install.ps1 | iex` and run `belt login` if needed (alternative: `gemini-omni-flash-api` plugin).
+7. **Auto-Commit New Topics:**
+   - Sau khi hoàn tất và kiểm tra xong toàn bộ file của một Topic mới, tự động `git add` thư mục Topic đó và `git commit -m "Add Topic <N>: <Tên Topic>"` (không tự `git push` trừ khi được yêu cầu).
