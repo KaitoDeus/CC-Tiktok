@@ -1,0 +1,11 @@
+Topic 30 — Minimal APIs vs Controllers trong ASP.NET Core (.NET 8+) ⚡
+
+Nên viết app.MapGet(...) gọn nhẹ hay giữ [ApiController] truyền thống? Vuốt từng ảnh để nắm rõ từ cú pháp đến kiến trúc thực chiến:
+• Slide 02–04: Bản chất Minimal API, so sánh code trực diện & lý do chạy nhanh hơn Controller
+• Slide 05–06: Chuẩn hóa Swagger với TypedResults & cách tách file bằng MapGroup (không nhét hết vào Program.cs)
+• Slide 07–08: Endpoint Filters, [AsParameters] & bẫy Validation mà người mới hay dính
+• Slide 09–12: Bảng so sánh 6 tiêu chí, khi nào chọn cái nào, 3 lỗi kinh điển & nhá hàng Topic 31 (SignalR & Background Jobs)
+
+Lưu lại bộ slide để chọn đúng kiến trúc cho dự án .NET và Follow @kaitodeus nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #minimalapi #webapi #backend #laptrinh #coding #vibecoding
