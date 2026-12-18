@@ -1,0 +1,11 @@
+Topic 29 — EF Core Performance Tuning trong .NET (Đừng để N+1 làm sập DB!) ⚡
+
+Code chạy local mượt nhưng lên Production 100k dòng là timeout? Vuốt từng ảnh để tối ưu EF Core chuẩn kỹ sư Backend:
+• Slide 02–03: 3 thủ phạm làm chậm EF Core & tăng tốc API đọc với AsNoTracking()
+• Slide 04–06: Soi SQL bắt lỗi N+1 Query, dùng Include/Select DTO & AsSplitQuery()
+• Slide 07–08: Cập nhật/xóa hàng loạt bằng ExecuteUpdateAsync & đo thực tế trên SSMS
+• Slide 09–12: Khi nào kết hợp Dapper, 3 lỗi hay gặp & nhá hàng Topic 30 (Minimal APIs vs Controllers)
+
+Lưu lại bộ slide để áp dụng ngay vào dự án và Follow @kaitodeus để đón xem Topic 30 nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #efcore #dapper #sqlserver #backend #performance #laptrinh #coding #vibecoding

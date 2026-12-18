@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 29: EF Core Performance Tuning (9:16 Editorial Tech)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f6f5f1;
+      --bg-surface: #ffffff;
+      --bg-subtle: #efede6;
+      --bg-ink: #111318;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfdcd3;
+      --border-strong: #c8c4b8;
+      --text-main: #111318;
+      --text-body: #373c47;
+      --text-muted: #646a78;
+
+      --cobalt: #1d4ed8;
+      --cobalt-soft: #eef4ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 74px 70px 216px 44px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 33px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 17px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Clean SVG Icon Wrapper */
+    .ico {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: -3px;
+    }
+    .ico-sm { width: 15px; height: 15px; vertical-align: -2px; }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #262a36;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 15.5px;
+      color: var(--text-body);
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 11px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.6px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14.3px;
+      color: var(--text-body);
+      line-height: 1.42;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 36px;
+    }
+    .ide-tab-list { display: flex; align-items: stretch; }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 8px 14px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 12px 15px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.2px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+    .ps-err { color: #fb7185; font-weight: 600; }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.5px;
+      line-height: 1.5;
+      padding: 11px 14px 11px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.12);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 24px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 8px;
+      color: #4b5563;
+      font-size: 11px;
+      user-select: none;
+    }
+    .g {
+      width: 26px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .at { color: #fca5a5; font-weight: 600; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+    .a-violet { background: #a78bfa; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .num-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12.5px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 12px 15px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14.8px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-violet { background: var(--violet-soft); border: 1px solid var(--violet-border); color: #4c1d95; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #262a36; color: #f8fafc; }
+
+    /* Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: auto;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      line-height: 1.38;
+    }
+    th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child td { border-bottom: none; }
+
+    /* SSMS / Profiler Mockup */
+    .ssms-win {
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .ssms-bar {
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 8px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ssms-badge {
+      background: #0ea5e9;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+    .metric-cell {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .metric-val {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .metric-lbl {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 74px 70px 216px 44px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 29 • 9:16</span>
+      <span>EF Core Performance Tuning</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- SLIDE 02: WHY EF CORE FEELS SLOW -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Vì sao EF Core chạy chậm trên Prod?</h1>
+          <p class="subtitle">Local vài chục dòng thì mượt, nhưng lên Production 100.000+ dòng là RAM tăng vọt và dính timeout.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① 3 THỦ PHẠM CHÍNH</span>
+            <span class="panel-title">Bắt bệnh trước khi tối ưu</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--crimson);">1. Change Tracker</div>
+              <p class="sub-desc">Mặc định EF Core lưu bản sao (snapshot) mọi entity dù bạn chỉ gọi <code class="inline">GET</code> để đọc.</p>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--crimson);">2. Bẫy N+1 Query</div>
+              <p class="sub-desc">1 query lấy danh sách + 100 query lẻ trong vòng lặp = DB nghẽn cổ chai.</p>
+            </div>
+            <div class="sub-card" style="grid-column: span 2;">
+              <div class="sub-title" style="color:var(--crimson);">3. Cartesian Explosion (Nổ dòng khi JOIN)</div>
+              <p class="sub-desc"><code class="inline">Include</code> nhiều bảng con cùng lúc làm SQL Server nhân chéo số dòng gửi qua mạng.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ Lộ trình xử lý chuẩn kỹ sư Backend</span>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② BỘ CÔNG CỤ TỐI ƯU</span>
+            <span class="panel-title">Đo lường &amp; chọn đúng vũ khí</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card cobalt">
+              <div class="sub-title" style="color:var(--cobalt);">AsNoTracking &amp; Select</div>
+              <p class="sub-desc">Bỏ theo dõi, chỉ lấy đúng cột DTO cần trả về.</p>
+            </div>
+            <div class="sub-card emerald">
+              <div class="sub-title" style="color:var(--emerald);">SplitQuery &amp; Bulk</div>
+              <p class="sub-desc">Tách query nặng &amp; cập nhật thẳng dưới SQL Server.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          <span>Nguyên tắc ③: EF Core không hề chậm — chậm là do chưa kiểm soát SQL mà nó sinh ra.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 03: ASNOTRACKING -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1><code class="inline">AsNoTracking()</code> cho API chỉ đọc</h1>
+          <p class="subtitle">Ngắt Change Tracker ở các endpoint <code class="inline">GET</code> giúp giảm tới 30–50% RAM và CPU cấp phát.</p>
+        </div>
+
+        <div class="panel tint-amber" style="padding:12px 15px;">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">① CƠ CHẾ MẶC ĐỊNH</span>
+            <span class="panel-title">EF Core tạo bản sao mỗi dòng để rình SaveChanges()</span>
+          </div>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">OrderService.cs</div>
+              <div class="ide-tab muted">AppDbContext.cs</div>
+            </div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="cm">// ② Tắt tracking cho từng truy vấn đọc</span></span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">var</span> orders = <span class="kw">await</span> _db.Orders</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"></span><span class="c">    .<span class="fn">AsNoTracking</span>()</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    .<span class="fn">Where</span>(o =&gt; o.Status == <span class="str">"Paid"</span>)</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">    .<span class="fn">ToListAsync</span>();</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c"><span class="cm">// Hoặc đặt mặc định trong Program.cs (app thiên về đọc)</span></span></div>
+            <div class="cl hl"><span class="ln">8</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">builder.Services.<span class="fn">AddDbContext</span>&lt;<span class="ty">AppDbContext</span>&gt;(opt =&gt; opt</span></div>
+            <div class="cl hl"><span class="ln">9</span><span class="g"></span><span class="c">    .<span class="fn">UseSqlServer</span>(connStr)</span></div>
+            <div class="cl hl"><span class="ln">10</span><span class="g"></span><span class="c">    .<span class="fn">UseQueryTrackingBehavior</span>(<span class="ty">QueryTrackingBehavior</span>.NoTracking));</span></div>
+          </div>
+          <div class="ide-status">
+            <span>ChangeTracker: Disabled</span>
+            <span>Ln 3, Col 20</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text">Dùng <code class="inline">.AsNoTracking()</code> cho mọi <code class="inline">GET</code> list/detail vì bạn không sửa entity rồi gọi <code class="inline">SaveChangesAsync()</code>.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <div class="body-text">Nếu đặt mặc định toàn cục <code class="inline">NoTracking</code>, khi cần sửa hãy gọi <code class="inline">.AsTracking()</code> cho riêng lệnh đó.</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>Quy tắc ③: Đọc dữ liệu → <code class="inline">AsNoTracking()</code>; Sửa/Xóa entity → giữ Tracking mặc định.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 04: N+1 QUERY TRAP & TERMINAL LOG -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bẫy N+1 Query &amp; Cách soi SQL</h1>
+          <p class="subtitle">Chỉ 1 vòng lặp vô hại có thể biến 1 request thành 101 câu SQL bắn liên tục xuống SQL Server.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list"><div class="ide-tab">BadController.cs</div></div>
+            <span class="ide-lang">C# • Anti-pattern</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-crimson">1</span></span><span class="c"><span class="kw">var</span> orders = <span class="kw">await</span> _db.Orders.<span class="fn">Take</span>(50).<span class="fn">ToListAsync</span>(); <span class="cm">// 1 query</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"><span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders) {</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-amber">2</span></span><span class="c">    <span class="kw">var</span> name = <span class="kw">await</span> _db.Customers.<span class="fn">FindAsync</span>(o.CustomerId); <span class="cm">// +50!</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ Bật LogTo(Console.WriteLine) trong DbContext để soi</span>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>dotnet run — Console SQL Log</span>
+            <span style="color:#fb7185;">51 Queries!</span>
+          </div>
+          <div class="term-body"><span class="ps-ok">info:</span> Microsoft.EntityFrameworkCore.Database.Command
+      Executed DbCommand (<span class="ps-warn">12ms</span>) SELECT TOP(50) [o].[Id], ... FROM [Orders]
+<span class="ps-err">warn:</span> Executed DbCommand (<span class="ps-warn">4ms</span>) SELECT [c].[Name] FROM [Customers] WHERE [Id]=@p0
+<span class="ps-err">warn:</span> Executed DbCommand (<span class="ps-warn">4ms</span>) SELECT [c].[Name] FROM [Customers] WHERE [Id]=@p0
+<span class="ps-dim">... lặp lại 50 lần liên tiếp (hoặc do Lazy Loading tự kích hoạt)</span></div>
+        </div>
+
+        <div class="takeaway tk-crimson">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Nguyên tắc ③: Tuyệt đối không truy vấn DB bên trong <code class="inline">foreach</code> và luôn soi SQL log khi dev!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 05: FIX N+1 WITH INCLUDE & SELECT PROJECTION -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Diệt N+1 bằng <code class="inline">Include</code> &amp; <code class="inline">Select</code></h1>
+          <p class="subtitle">Gộp 51 câu SQL thành 1 câu duy nhất — và cắt bớt cột thừa bằng Projection sang DTO.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list"><div class="ide-tab">OrderQueries.cs</div></div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="cm">// ① Cách 1: Eager Loading (lấy đủ entity cha + con)</span></span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">var</span> list = <span class="kw">await</span> _db.Orders.<span class="fn">AsNoTracking</span>()</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    .<span class="fn">Include</span>(o =&gt; o.Customer).<span class="fn">Take</span>(50).<span class="fn">ToListAsync</span>();</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c"><span class="cm">// ② Cách 2 (Khuyên dùng): Projection sang DTO</span></span></div>
+            <div class="cl hl"><span class="ln">6</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c"><span class="kw">var</span> dtos = <span class="kw">await</span> _db.Orders</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    .<span class="fn">Select</span>(o =&gt; <span class="kw">new</span> <span class="ty">OrderDto</span>(o.Id, o.Total, o.Customer.Name))</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">    .<span class="fn">Take</span>(50).<span class="fn">ToListAsync</span>();</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text"><strong><code class="inline">Include()</code>:</strong> Sinh 1 câu <code class="inline">LEFT JOIN</code> lấy toàn bộ cột của 2 bảng. Tiện khi cần cả object graph.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <div class="body-text"><strong><code class="inline">Select()</code> DTO:</strong> SQL chỉ <code class="inline">SELECT</code> đúng 3 cột cần thiết, tự động JOIN và <strong>không tốn Change Tracker</strong> (không cần <code class="inline">AsNoTracking</code>).</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Mẹo ③: API trả JSON cho Frontend hãy ưu tiên <code class="inline">.Select(x =&gt; new Dto(...))</code> thay vì <code class="inline">Include</code> tràn lan.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 06: ASSPLITQUERY -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tránh nổ dữ liệu với <code class="inline">AsSplitQuery()</code></h1>
+          <p class="subtitle">Khi <code class="inline">Include</code> từ 2 bảng con (1-N) trở lên, 1 câu JOIN khổng lồ sẽ nhân chéo dữ liệu.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① CARTESIAN EXPLOSION</span>
+            <span class="panel-title">1 Order × 20 Items × 5 Payments = 100 dòng trùng</span>
+          </div>
+          <p class="body-text">Dữ liệu cột của <code class="inline">Order</code> bị lặp đi lặp lại 100 lần qua mạng, EF Core phải lọc trùng lại trên RAM.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list"><div class="ide-tab">OrderDetailQuery.cs</div></div>
+            <span class="ide-lang">EF Core 5+</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">var</span> order = <span class="kw">await</span> _db.Orders</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">    .<span class="fn">AsNoTracking</span>()</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    .<span class="fn">Include</span>(o =&gt; o.Items)      <span class="cm">// Collection 1</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    .<span class="fn">Include</span>(o =&gt; o.Payments)   <span class="cm">// Collection 2</span></span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-teal">1</span></span><span class="c">    .<span class="fn">AsSplitQuery</span>()             <span class="cm">// Tách thành 3 câu SELECT gọn</span></span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">    .<span class="fn">FirstOrDefaultAsync</span>(o =&gt; o.Id == id);</span></div>
+          </div>
+        </div>
+
+        <div class="panel tint-teal">
+          <div class="panel-head">
+            <span class="step-pill sp-teal">② KẾT QUẢ BÊN DƯỚI SQL</span>
+            <span class="panel-title">3 query gọn nhẹ thay vì 1 JOIN khổng lồ</span>
+          </div>
+          <p class="body-text">Query 1 lấy <code class="inline">Orders</code> → Query 2 lấy <code class="inline">Items</code> → Query 3 lấy <code class="inline">Payments</code>. Lưu ý: nếu dữ liệu thay đổi liên tục giữa 3 query, hãy bọc trong Transaction.</p>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span>Quy tắc ③: 1 <code class="inline">Include</code> dùng mặc định; từ 2 collection <code class="inline">Include</code> trở lên hãy thêm <code class="inline">AsSplitQuery()</code>.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 07: BULK OPERATIONS (.NET 7+) -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Sửa/Xóa hàng loạt cực nhanh (.NET 7+)</h1>
+          <p class="subtitle">Đừng kéo 10.000 dòng lên RAM chỉ để đổi trạng thái — hãy bắn thẳng 1 câu SQL xuống DB.</p>
+        </div>
+
+        <div class="panel tint-crimson" style="padding:12px 15px;">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① CÁCH CŨ (CHẬM)</span>
+            <span class="panel-title">ToListAsync() → foreach → SaveChangesAsync()</span>
+          </div>
+          <p class="body-text">Tốn RAM tải 10k entity + sinh 10k lệnh <code class="inline">UPDATE</code> riêng lẻ.</p>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ Thay bằng ExecuteUpdateAsync / ExecuteDeleteAsync</span>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list"><div class="ide-tab">BulkCleanupService.cs</div></div>
+            <span class="ide-lang">EF Core 7/8+</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="cm">// ② Cập nhật hàng loạt trực tiếp trên SQL Server</span></span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-emerald">1</span></span><span class="c"><span class="kw">await</span> _db.Orders</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    .<span class="fn">Where</span>(o =&gt; o.CreatedAt &lt; cutoff &amp;&amp; o.Status == <span class="str">"Pending"</span>)</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"></span><span class="c">    .<span class="fn">ExecuteUpdateAsync</span>(s =&gt; s</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">        .<span class="fn">SetProperty</span>(o =&gt; o.Status, <span class="str">"Expired"</span>));</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c"><span class="cm">// Xóa hàng loạt chỉ trong 1 câu DELETE</span></span></div>
+            <div class="cl hl"><span class="ln">8</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c"><span class="kw">await</span> _db.AuditLogs.<span class="fn">Where</span>(x =&gt; x.CreatedAt &lt; cutoff)</span></div>
+            <div class="cl hl"><span class="ln">9</span><span class="g"></span><span class="c">    .<span class="fn">ExecuteDeleteAsync</span>();</span></div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-amber">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg>
+          <span>Lưu ý ③: Lệnh này <strong>bỏ qua Change Tracker</strong> và chạy ngay lập tức (không cần gọi <code class="inline">SaveChangesAsync</code>).</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 08: SSMS / PROFILER BENCHMARK MOCKUP -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Kiểm chứng thực tế trên SQL Profiler</h1>
+          <p class="subtitle">Đừng tối ưu theo cảm tính — hãy nhìn vào số lượng Round-trips, Logical Reads và Time (ms).</p>
+        </div>
+
+        <div class="ssms-win">
+          <div class="ssms-bar">
+            <span>SQL Server Profiler / MiniProfiler — GET /api/orders</span>
+            <span class="ssms-badge">BEFORE vs AFTER</span>
+          </div>
+          <div class="metric-strip">
+            <div class="metric-cell">
+              <div class="metric-val" style="color:var(--crimson);">51 → 1</div>
+              <div class="metric-lbl">SQL Queries</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-val" style="color:var(--emerald);">480 → 26ms</div>
+              <div class="metric-lbl">Latency</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-val" style="color:var(--cobalt);">12MB → 180KB</div>
+              <div class="metric-lbl">Data Read</div>
+            </div>
+          </div>
+          <div class="table-wrap" style="border:none; border-radius:0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kỹ thuật áp dụng</th>
+                  <th>Tác động chính</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code class="inline">AsNoTracking()</code></td>
+                  <td>Cắt RAM Change Tracker &amp; GC pause</td>
+                </tr>
+                <tr>
+                  <td>Bỏ N+1 → <code class="inline">Select</code> DTO</td>
+                  <td>Giảm 51 round-trips xuống 1 query</td>
+                </tr>
+                <tr>
+                  <td><code class="inline">AsSplitQuery()</code></td>
+                  <td>Loại bỏ nhân chéo dòng khi multi-Include</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② CHECKLIST SOI TRONG SSMS</span>
+            <span class="panel-title">Bật <code class="inline">SET STATISTICS IO, TIME ON</code></span>
+          </div>
+          <p class="body-text">Nếu thấy <strong>Logical Reads</strong> cao bất thường dù chỉ có 1 query, hãy kiểm tra lại <strong>Index</strong> dưới SQL Server chứ không phải lỗi tại C#.</p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Nguyên tắc ③: Đo trước — sửa sau — đo lại. Số liệu thật luôn thắng suy đoán.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 09: WHEN TO USE DAPPER -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Khi nào EF Core chưa đủ &amp; dùng Dapper?</h1>
+          <p class="subtitle">Dapper là Micro-ORM: bạn viết SQL thuần tối ưu nhất, Dapper map thẳng vào DTO với độ trễ gần bằng 0.</p>
+        </div>
+
+        <div class="panel tint-violet" style="padding:12px 15px;">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">① KHI NÀO GỌI DAPPER?</span>
+            <span class="panel-title">Báo cáo phức tạp (CTE, Window Function) &amp; High-Traffic</span>
+          </div>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ReportService.cs</div>
+              <div class="ide-tab muted">Dapper + EF Core</div>
+            </div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="cm">// ② Dùng chung kết nối từ AppDbContext</span></span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-violet">1</span></span><span class="c"><span class="kw">var</span> conn = _db.Database.<span class="fn">GetDbConnection</span>();</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c"><span class="kw">const string</span> sql = <span class="str">"""</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c"><span class="str">    SELECT TOP 20 CustomerId, SUM(Total) AS Revenue</span></span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c"><span class="str">    FROM Orders WHERE Status = @Status</span></span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"><span class="str">    GROUP BY CustomerId ORDER BY Revenue DESC</span></span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c"><span class="str">    """</span>;</span></div>
+            <div class="cl hl"><span class="ln">8</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c"><span class="kw">var</span> param = <span class="kw">new</span> { Status = <span class="str">"Paid"</span> };</span></div>
+            <div class="cl hl"><span class="ln">9</span><span class="g"></span><span class="c"><span class="kw">return await</span> conn.<span class="fn">QueryAsync</span>&lt;<span class="ty">TopCustomerDto</span>&gt;(sql, param);</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-violet">1</span>
+            <div class="body-text">Không cần tạo connection mới — tận dụng ngay <code class="inline">_db.Database.GetDbConnection()</code> có sẵn trong DI.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <div class="body-text">Luôn truyền tham số qua object <code class="inline">new { Status = ... }</code> để chống SQL Injection tuyệt đối.</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-violet">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Mẹo ③: Chỉ dùng Dapper cho câu SQL phức tạp hoặc endpoint nóng chịu tải cực cao.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: EF CORE VS DAPPER COMPARISON -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>EF Core vs Dapper: Chọn sao cho chuẩn?</h1>
+          <p class="subtitle">Không cần chọn 1 bỏ 1 — các hệ thống .NET thực chiến thường kết hợp cả hai.</p>
+        </div>
+
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Bảng so sánh EF Core và Dapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Tiêu chí</th>
+                <th class="hi">EF Core (Đã tối ưu)</th>
+                <th>Dapper</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Tốc độ code</strong></td>
+                <td class="hi">Rất nhanh (LINQ, IntelliSense)</td>
+                <td>Chậm hơn (tự viết SQL)</td>
+              </tr>
+              <tr>
+                <td><strong>Hiệu năng đọc</strong></td>
+                <td class="hi">Nhanh (~90–95% Dapper nếu dùng <code class="inline">Select</code>)</td>
+                <td>Nhanh nhất (gần sát ADO.NET)</td>
+              </tr>
+              <tr>
+                <td><strong>Migrations &amp; Track</strong></td>
+                <td class="hi">Có sẵn (Quản lý schema DB)</td>
+                <td>Không có</td>
+              </tr>
+              <tr>
+                <td><strong>Phù hợp nhất</strong></td>
+                <td class="hi">CRUD, Nghiệp vụ, Ghi dữ liệu</td>
+                <td>Report nặng, Stored Proc, High-QPS</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel tint-emerald">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">② MÔ HÌNH HYBRID THỰC CHIẾN</span>
+            <span class="panel-title">Write bằng EF Core • Read nặng bằng Dapper</span>
+          </div>
+          <p class="body-text">Dùng EF Core cho 80% tính năng CRUD &amp; Migrations; dành Dapper cho 20% truy vấn thống kê, dashboard hoặc báo cáo phức tạp.</p>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Nguyên tắc ③: Tối ưu EF Core trước — chỉ chuyển sang Dapper khi thực sự chạm ngưỡng SQL phức tạp.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: 3 COMMON MISTAKES -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi kinh điển khi tối ưu EF Core</h1>
+          <p class="subtitle">Tránh ngay những thói quen tưởng vô hại nhưng âm thầm giết chết hiệu năng Backend.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Gọi ToListAsync() quá sớm</span>
+          </div>
+          <p class="body-text">Viết <code class="inline">_db.Orders.ToListAsync()</code> rồi mới <code class="inline">.Where(...)</code> sẽ kéo cả bảng về RAM C# lọc thay vì lọc ở SQL Server. Hãy luôn giữ <code class="inline">IQueryable</code> tới phút chót!</p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② Dùng AsNoTracking() rồi sửa dữ liệu</span>
+          </div>
+          <p class="body-text">Lấy entity bằng <code class="inline">AsNoTracking()</code>, gán lại thuộc tính rồi gọi <code class="inline">SaveChangesAsync()</code> sẽ <strong>không lưu gì vào DB</strong> vì EF Core không theo dõi object đó.</p>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">③ Lạm dụng Include() sâu 4–5 tầng</span>
+          </div>
+          <p class="body-text">Chuỗi <code class="inline">.Include().ThenInclude()</code> quá sâu tạo ra câu SQL khổng lồ khó bảo trì. Hãy tách thành <code class="inline">.Select()</code> DTO hoặc viết Dapper gọn gàng.</p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>Mẹo ③: Luôn kiểm tra câu SQL sinh ra trong Console trước khi merge PR!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: RECAP & TOPIC 30 TEASER -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng kết Checklist Tối Ưu EF Core</h1>
+          <p class="subtitle">4 bước bỏ túi giúp API .NET của bạn chịu tải tốt hơn gấp nhiều lần.</p>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text"><strong><code class="inline">AsNoTracking()</code>:</strong> Bật mặc định cho mọi truy vấn chỉ đọc (<code class="inline">GET</code>).</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <div class="body-text"><strong><code class="inline">Select()</code> DTO:</strong> Chỉ lấy đúng cột cần dùng, tránh kéo cả bảng thừa.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-crimson">3</span>
+            <div class="body-text"><strong>Diệt N+1 &amp; SplitQuery:</strong> Không query trong vòng lặp; tách query khi multi-Include.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">4</span>
+            <div class="body-text"><strong>Bulk &amp; Dapper:</strong> Dùng <code class="inline">ExecuteUpdate/Delete</code> cho lô lớn &amp; Dapper cho báo cáo nặng.</div>
+          </div>
+        </div>
+
+        <div class="panel dark-ink">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">NEXT • TOPIC 30</span>
+            <span class="panel-title">Minimal APIs vs Controllers trong .NET</span>
+          </div>
+          <p class="body-text">So sánh cú pháp, hiệu năng thực tế và cách tổ chức Minimal API gọn gàng cho dự án hiện đại!</p>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span>Lưu lại bộ slide để tra cứu &amp; Follow <strong>@kaitodeus</strong> đón xem Topic 30 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function updateView() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      const num = slides[current].dataset.num;
+      pageIndicator.textContent = `${num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => {
+      if (current > 0) { current--; updateView(); }
+    });
+    btnNext.addEventListener('click', () => {
+      if (current < slides.length - 1) { current++; updateView(); }
+    });
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng slide' : 'Xem tất cả';
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' && current > 0) { current--; updateView(); }
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; updateView(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetIndex = slides.findIndex(s => parseInt(s.dataset.num, 10) === parseInt(exp, 10));
+      current = targetIndex >= 0 ? targetIndex : 0;
+      updateView();
+    } else {
+      updateView();
+    }
+  </script>
+</body>
+</html>
