@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 27: Clean Architecture trong .NET (9:16 Editorial Tech)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f6f5f1;
+      --bg-surface: #ffffff;
+      --bg-subtle: #efede6;
+      --bg-ink: #111318;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfdcd3;
+      --border-strong: #c8c4b8;
+      --text-main: #111318;
+      --text-body: #373c47;
+      --text-muted: #646a78;
+
+      --cobalt: #1d4ed8;
+      --cobalt-soft: #eef4ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 74px 70px 216px 44px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 33px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 17px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Clean SVG Icon Wrapper */
+    .ico {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: -3px;
+    }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #262a36;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 15.4px;
+      color: var(--text-body);
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14.2px;
+      color: var(--text-body);
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Solution Explorer Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 36px;
+    }
+    .ide-tab-list {
+      display: flex;
+      align-items: stretch;
+    }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 8px 13px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Solution Explorer Tree */
+    .sol-tree {
+      padding: 12px 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.6px;
+      line-height: 1.56;
+      color: #e2e8f0;
+    }
+    .sol-row { display: flex; align-items: center; gap: 8px; }
+    .sol-proj { color: #60a5fa; font-weight: 700; }
+    .sol-proj-em { color: #34d399; font-weight: 700; }
+    .sol-proj-am { color: #fbbf24; font-weight: 700; }
+    .sol-proj-vi { color: #c4b5fd; font-weight: 700; }
+    .sol-dim { color: #64748b; }
+    .sol-tag {
+      margin-left: auto;
+      font-size: 10.5px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      color: #94a3b8;
+    }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 11px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.2px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.2px;
+      line-height: 1.48;
+      padding: 10px 13px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.12);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 24px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 8px;
+      color: #4b5563;
+      font-size: 11px;
+      user-select: none;
+    }
+    .g {
+      width: 25px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .at { color: #fca5a5; font-weight: 600; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+    .a-violet { background: #c4b5fd; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 7px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+    .num-dot {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-violet { background: var(--violet-soft); border: 1px solid var(--violet-border); color: #4c1d95; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #262a36; color: #f8fafc; }
+
+    /* Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.8px;
+      line-height: 1.35;
+    }
+    th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    tr:last-child td { border-bottom: none; }
+
+    /* Swagger UI */
+    .sw-win {
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .sw-bar {
+      background: #1b1f24;
+      color: #89bf04;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sw-method-post {
+      background: #49cc90;
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+
+    /* Concentric Rings Diagram (Slide 03) */
+    .onion-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--amber-soft);
+      border: 1.5px solid var(--amber-border);
+    }
+    .onion-ring-infra {
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--teal-soft);
+      border: 1.5px solid var(--teal-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .onion-ring-app {
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--cobalt-soft);
+      border: 1.5px solid var(--cobalt-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .onion-ring-dom {
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: var(--violet);
+      color: #ffffff;
+      text-align: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 15.5px;
+    }
+    .onion-label {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 74px 70px 216px 44px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 27 • 9:16</span>
+      <span>Clean Architecture trong .NET</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- SLIDE 02: WHY CLEAN ARCHITECTURE -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Vì sao N-Layer truyền thống dễ "vỡ trận"?</h1>
+          <p class="subtitle">Khi dự án phình to, mọi tầng đều bám chặt vào Database khiến việc sửa code và viết Test trở thành cơn ác mộng.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① NỖI ĐAU N-LAYER CŨ</span>
+            <span class="panel-title">API → Business → EF Core / SQL</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--crimson);">Dính chặt Database</div>
+              <p class="sub-desc">Logic nghiệp vụ gọi thẳng <code class="inline">DbContext</code>. Đổi ORM hay đổi DB là phải sửa cả tầng Business.</p>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--crimson);">Khó viết Unit Test</div>
+              <p class="sub-desc">Muốn test 1 hàm tính tiền lại phải dựng cả SQL Server giả hoặc chọc vào DB thật.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ Đảo ngược phụ thuộc (Dependency Inversion)</span>
+        </div>
+
+        <div class="panel tint-emerald">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">② GIẢI PHÁP CLEAN ARCHITECTURE</span>
+            <span class="panel-title">Đưa Nghiệp vụ (Domain) vào làm tâm</span>
+          </div>
+          <p class="body-text">Thay vì Business phụ thuộc DB, ta đảo ngược mũi tên: <strong>Database &amp; Web API phải phụ thuộc vào Domain</strong> thông qua <code class="inline">Interface</code>.</p>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--emerald);">Độc lập Framework</div>
+              <p class="sub-desc">Nghiệp vụ không biết mình đang chạy trên EF Core, Dapper hay Minimal API.</p>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--emerald);">Test nhanh không cần DB</div>
+              <p class="sub-desc">Mock <code class="inline">Interface</code> chỉ trong 1ms để test hàng trăm rule phức tạp.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <span>③ Tư duy cốt lõi: Database chỉ là chi tiết triển khai (Plugin), không phải trung tâm của hệ thống!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 03: 4 LAYERS & DEPENDENCY RULE -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Mô hình 4 tầng &amp; Quy tắc phụ thuộc</h1>
+          <p class="subtitle">Mọi mũi tên tham chiếu (<code class="inline">Project Reference</code>) chỉ được phép trỏ từ vòng ngoài vào vòng trong.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① SƠ ĐỒ ĐỒNG TÂM &amp; DEPENDENCY RULE</span>
+          </div>
+          <div class="onion-box">
+            <div class="onion-label" style="color:var(--amber);">
+              <span>4. API / Presentation (Ngoài cùng)</span>
+              <span style="font-size:12px;">↓ Chỉ trỏ vào trong</span>
+            </div>
+            <div class="onion-ring-infra">
+              <div class="onion-label" style="color:var(--teal);">
+                <span>3. Infrastructure (EF Core, Email, Redis)</span>
+                <span style="font-size:12px;">↓ Trỏ vào Application &amp; Domain</span>
+              </div>
+              <div class="onion-ring-app">
+                <div class="onion-label" style="color:var(--cobalt);">
+                  <span>2. Application (Use Cases, DTOs, Interfaces)</span>
+                  <span style="font-size:12px;">↓ Chỉ trỏ Domain</span>
+                </div>
+                <div class="onion-ring-dom">
+                  1. Domain (Lõi: Entities, Business Rules — 0 phụ thuộc)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">② VAI TRÒ TỪNG TẦNG</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tầng</th>
+                  <th>Chứa gì bên trong?</th>
+                  <th>Phụ thuộc</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Domain</strong></td>
+                  <td>Entities, Value Objects, Repo Interfaces</td>
+                  <td>Không có</td>
+                </tr>
+                <tr>
+                  <td><strong>Application</strong></td>
+                  <td>Services/Use Cases, DTOs, Validation</td>
+                  <td><code class="inline">Domain</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Infrastructure</strong></td>
+                  <td><code class="inline">DbContext</code>, Repositories, SMTP, Redis</td>
+                  <td><code class="inline">Application</code></td>
+                </tr>
+                <tr>
+                  <td><strong>API</strong></td>
+                  <td>Controllers, Middleware, <code class="inline">Program.cs</code></td>
+                  <td><code class="inline">App</code> + <code class="inline">Infra</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span>③ Quy tắc vàng: Tầng trong tuyệt đối KHÔNG ĐƯỢC biết sự tồn tại của tầng ngoài!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 04: SOLUTION EXPLORER MOCKUP -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổ chức Solution chuẩn trong .NET</h1>
+          <p class="subtitle">Tách thành 4 Class Library / Web Project riêng để trình biên dịch (Compiler) tự động chặn lỗi tham chiếu ngược.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Solution Explorer — MyApp.sln</div>
+            </div>
+            <span class="ide-lang">.NET 8+</span>
+          </div>
+          <div class="sol-tree">
+            <div class="sol-row"><span class="ps-dim">▾</span> <span style="color:#f8fafc; font-weight:700;">Solution 'MyApp' (4 of 4 projects)</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;▾</span> <span class="sol-proj-vi">MyApp.Domain</span> <span class="sol-tag">ClassLib • 0 NuGet</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ Entities/Product.cs</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ Interfaces/IProductRepository.cs</span></div>
+            <div class="sol-row" style="margin-top:4px;"><span class="sol-dim">&nbsp;&nbsp;▾</span> <span class="sol-proj">MyApp.Application</span> <span class="sol-tag">Ref → Domain</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ DTOs/CreateProductDto.cs</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ Services/ProductService.cs</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ DependencyInjection.cs</span></div>
+            <div class="sol-row" style="margin-top:4px;"><span class="sol-dim">&nbsp;&nbsp;▾</span> <span class="sol-proj-em">MyApp.Infrastructure</span> <span class="sol-tag">Ref → Application</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ Persistence/AppDbContext.cs</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ Repositories/ProductRepository.cs</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ DependencyInjection.cs</span></div>
+            <div class="sol-row" style="margin-top:4px;"><span class="sol-dim">&nbsp;&nbsp;▾</span> <span class="sol-proj-am">MyApp.API</span> <span class="sol-tag">WebAPI • Startup</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ Controllers/ProductsController.cs</span></div>
+            <div class="sol-row"><span class="sol-dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ Program.cs</span></div>
+          </div>
+          <div class="ide-status">
+            <span>Visual Studio 2022 / Rider</span>
+            <span>4 Projects • Clean Boundaries</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-violet">①</span>
+            <p class="body-text"><strong>Vì sao phải tách 4 <code class="inline">.csproj</code>?</strong> Nếu gộp 4 thư mục trong 1 project, dev dễ tiện tay <code class="inline">using Infrastructure</code> ngay trong <code class="inline">Domain</code>.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">②</span>
+            <p class="body-text"><strong>Compiler bảo vệ kiến trúc:</strong> Khi tách project, nếu gõ sai chiều tham chiếu, IDE báo lỗi build đỏ rực ngay lập tức.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>③ Mẹo tạo nhanh bằng CLI: dùng <code class="inline">dotnet new classlib</code> cho 3 tầng đầu và <code class="inline">dotnet new webapi</code> cho tầng API.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 05: LAYER 1 - DOMAIN -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tầng 1: Domain — Trái tim thuần khiết</h1>
+          <p class="subtitle">Chứa Entities, Business Rules và Repository Interfaces. Thuần C# 100%, không cài bất kỳ thư viện DB hay Web nào.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Product.cs</div>
+              <div class="ide-tab muted">IProductRepository.cs</div>
+            </div>
+            <span class="ide-lang">MyApp.Domain</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">namespace</span> MyApp.Domain.Entities;</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c"><span class="kw">public class</span> <span class="ty">Product</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-violet">1</span></span><span class="c">    <span class="kw">public</span> <span class="ty">Guid</span> Id { <span class="kw">get</span>; <span class="kw">private set</span>; } = <span class="ty">Guid</span>.NewGuid();</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">    <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">private set</span>; }</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    <span class="kw">public decimal</span> Price { <span class="kw">get</span>; <span class="kw">private set</span>; }</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">    <span class="kw">public</span> <span class="fn">Product</span>(<span class="kw">string</span> name, <span class="kw">decimal</span> price)</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">        Name = name;</span></div>
+            <div class="cl hl"><span class="ln">12</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">        <span class="fn">UpdatePrice</span>(price);</span></div>
+            <div class="cl"><span class="ln">13</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">14</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">15</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">    <span class="kw">public void</span> <span class="fn">UpdatePrice</span>(<span class="kw">decimal</span> newPrice)</span></div>
+            <div class="cl"><span class="ln">16</span><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl"><span class="ln">17</span><span class="g"></span><span class="c">        <span class="kw">if</span> (newPrice &lt;= 0)</span></div>
+            <div class="cl"><span class="ln">18</span><span class="g"></span><span class="c">            <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="str">"Giá phải &gt; 0"</span>);</span></div>
+            <div class="cl"><span class="ln">19</span><span class="g"></span><span class="c">        Price = newPrice;</span></div>
+            <div class="cl"><span class="ln">20</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">21</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+          <div class="ide-status">
+            <span>0 NuGet Packages</span>
+            <span>Rich Domain Model</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-violet">①</span>
+            <p class="body-text"><strong>Bảo vệ trạng thái (<code class="inline">private set</code>):</strong> Ngăn code bên ngoài gán bừa <code class="inline">product.Price = -500</code>.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">②</span>
+            <p class="body-text"><strong>Business Rule nằm ngay trong Entity:</strong> Muốn đổi giá phải đi qua <code class="inline">UpdatePrice()</code> để kiểm tra hợp lệ.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-violet">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>③ Dù đổi SQL Server sang MongoDB hay nâng cấp .NET 10, tầng <code class="inline">Domain</code> vẫn sống khỏe 100%!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 06: LAYER 2 - APPLICATION -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tầng 2: Application — Điều phối Use Cases</h1>
+          <p class="subtitle">Nhận DTO từ bên ngoài, gọi Entity xử lý nghiệp vụ và nhờ <code class="inline">IProductRepository</code> lưu lại — hoàn toàn mù tịt về SQL.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductService.cs</div>
+              <div class="ide-tab muted">CreateProductDto.cs</div>
+            </div>
+            <span class="ide-lang">MyApp.Application</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">public class</span> <span class="ty">ProductService</span>(<span class="ty">IProductRepository</span> repo) : <span class="ty">IProductService</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Guid</span>&gt; <span class="fn">CreateAsync</span>(<span class="ty">CreateProductDto</span> dto)</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">        <span class="kw">var</span> product = <span class="kw">new</span> <span class="ty">Product</span>(dto.Name, dto.Price);</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">7</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">        <span class="kw">await</span> repo.<span class="fn">AddAsync</span>(product);</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">        <span class="kw">return</span> product.Id;</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+          <div class="ide-status">
+            <span>Depends only on: MyApp.Domain</span>
+            <span>Primary Constructor (.NET 8+)</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">①</span>
+            <p class="body-text"><strong>Đầu vào là <code class="inline">DTO</code>:</strong> Không bao giờ nhận thẳng Entity từ request để tránh lộ hoặc ghi đè field nhạy cảm.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">②</span>
+            <p class="body-text"><strong>Tạo Entity <code class="inline">Product</code>:</strong> Toàn bộ rule kiểm tra giá âm được kích hoạt ngay tại constructor của Domain.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">③</span>
+            <p class="body-text"><strong>Lưu qua Interface:</strong> <code class="inline">Application</code> chỉ gọi <code class="inline">repo.AddAsync()</code>, không cần biết EF Core nằm ở đâu.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>④ Điểm ăn tiền: Dùng <code class="inline">Moq</code> giả lập <code class="inline">IProductRepository</code> là test xong <code class="inline">ProductService</code> trong tích tắc!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 07: LAYER 3 - INFRASTRUCTURE -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tầng 3: Infrastructure — Chạm tay vào DB</h1>
+          <p class="subtitle">Nơi duy nhất cài đặt EF Core, SQL Server, Redis, gửi Email... và hiện thực hóa các Interface từ tầng trong.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductRepository.cs</div>
+              <div class="ide-tab muted">DependencyInjection.cs</div>
+            </div>
+            <span class="ide-lang">MyApp.Infrastructure</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-teal">1</span></span><span class="c"><span class="kw">public class</span> <span class="ty">ProductRepository</span>(<span class="ty">AppDbContext</span> db) : <span class="ty">IProductRepository</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    <span class="kw">public async</span> <span class="ty">Task</span> <span class="fn">AddAsync</span>(<span class="ty">Product</span> product)</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">        <span class="kw">await</span> db.Products.<span class="fn">AddAsync</span>(product);</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">        <span class="kw">await</span> db.<span class="fn">SaveChangesAsync</span>();</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">}</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c"><span class="cm">// Đăng ký DI gọn gàng trong DependencyInjection.cs</span></span></div>
+            <div class="cl hl"><span class="ln">11</span><span class="g"><span class="anno a-cobalt">3</span></span><span class="c">services.<span class="fn">AddDbContext</span>&lt;<span class="ty">AppDbContext</span>&gt;(opt =&gt; opt.<span class="fn">UseSqlServer</span>(cs));</span></div>
+            <div class="cl"><span class="ln">12</span><span class="g"></span><span class="c">services.<span class="fn">AddScoped</span>&lt;<span class="ty">IProductRepository</span>, <span class="ty">ProductRepository</span>&gt;();</span></div>
+          </div>
+          <div class="ide-status">
+            <span>NuGet: Microsoft.EntityFrameworkCore.SqlServer</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-teal">①</span>
+            <p class="body-text"><strong>Implement Interface:</strong> <code class="inline">ProductRepository</code> thực thi đúng hợp đồng <code class="inline">IProductRepository</code> mà Domain đặt ra.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">②</span>
+            <p class="body-text"><strong>Cô lập EF Core:</strong> Toàn bộ <code class="inline">DbContext</code>, Migrations và câu query SQL nằm gọn trong tầng này.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">③</span>
+            <p class="body-text"><strong>Tự đăng ký DI:</strong> Viết extension <code class="inline">AddInfrastructure(connStr)</code> để tầng API chỉ cần gọi 1 dòng.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>④ Sau này muốn thay SQL Server bằng PostgreSQL hay Dapper? Chỉ sửa đúng trong <code class="inline">Infrastructure</code>!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 08: LAYER 4 - API & COMPOSITION ROOT -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tầng 4: API — Điểm chạm HTTP &amp; Lắp ghép DI</h1>
+          <p class="subtitle">Controller giữ mỏng nhất có thể. <code class="inline">Program.cs</code> đóng vai trò Composition Root nối toàn bộ các tầng lại.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductsController.cs</div>
+              <div class="ide-tab muted">Program.cs</div>
+            </div>
+            <span class="ide-lang">MyApp.API</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c">[<span class="ty">ApiController</span>, <span class="ty">Route</span>(<span class="str">"api/[controller]"</span>)]</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"><span class="kw">public class</span> <span class="ty">ProductsController</span>(<span class="ty">IProductService</span> svc) : <span class="ty">ControllerBase</span></span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    [<span class="ty">HttpPost</span>]</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-amber">1</span></span><span class="c">    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">Create</span>(<span class="ty">CreateProductDto</span> dto)</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl hl"><span class="ln">7</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">        <span class="kw">var</span> id = <span class="kw">await</span> svc.<span class="fn">CreateAsync</span>(dto);</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">        <span class="kw">return</span> <span class="fn">CreatedAtAction</span>(<span class="str">"GetById"</span>, <span class="kw">new</span> { id }, <span class="kw">new</span> { id });</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">}</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl"><span class="ln">12</span><span class="g"></span><span class="c"><span class="cm">// Program.cs — Lắp ghép DI sạch sẽ chỉ với 2 dòng:</span></span></div>
+            <div class="cl hl"><span class="ln">13</span><span class="g"><span class="anno a-emerald">3</span></span><span class="c">builder.Services.<span class="fn">AddApplication</span>().<span class="fn">AddInfrastructure</span>(connStr);</span></div>
+          </div>
+          <div class="ide-status">
+            <span>Thin Controller</span>
+            <span>Composition Root</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-amber">①</span>
+            <p class="body-text"><strong>Controller cực mỏng:</strong> Chỉ làm đúng 3 việc: nhận HTTP request, gọi Service và trả Status Code (<code class="inline">201 Created</code>).</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">②</span>
+            <p class="body-text"><strong>Không đụng <code class="inline">DbContext</code>:</strong> Controller chỉ inject <code class="inline">IProductService</code> từ tầng Application.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">③</span>
+            <p class="body-text"><strong>Composition Root:</strong> <code class="inline">Program.cs</code> là nơi duy nhất biết cả Application lẫn Infrastructure để nối DI lại với nhau.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-amber">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>④ Nhớ kỹ: Compile-time trỏ vào trong, nhưng lúc Runtime DI sẽ bơm <code class="inline">Infrastructure</code> vào chạy!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 09: RUNTIME FLOW & TERMINAL / SWAGGER MOCKUP -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Luồng chạy Runtime &amp; Kiểm chứng API</h1>
+          <p class="subtitle">Khi có request thật, DI Container tự động ghép đúng các class đã đăng ký để thực thi xuyên suốt 4 tầng.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① LUỒNG CHẠY 1 REQUEST POST</span>
+          </div>
+          <div class="term-win">
+            <div class="term-body" style="padding:10px 13px; font-size:12.2px;"><span class="ps-warn">[1. API]</span> ProductsController.Create(dto)
+   <span class="ps-dim">↓ gọi qua IProductService</span>
+<span class="ps-prompt">[2. Application]</span> ProductService.CreateAsync(dto)
+   <span class="ps-dim">↓ tạo Entity &amp; check rule</span>
+<span class="ps-cmd">[3. Domain]</span> new Product(name, price)
+   <span class="ps-dim">↓ gọi qua IProductRepository</span>
+<span class="ps-ok">[4. Infrastructure]</span> ProductRepository → SQL Server (INSERT)</div>
+          </div>
+        </div>
+
+        <div class="sw-win">
+          <div class="sw-bar">
+            <span>Swagger UI — MyApp.API</span>
+            <span style="font-size:11px; color:#cbd5e1;">https://localhost:7001/swagger</span>
+          </div>
+          <div style="padding:11px 14px; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; align-items:center; gap:9px;">
+              <span class="sw-method-post">POST</span>
+              <code class="inline" style="font-size:13px;">/api/products</code>
+              <span style="margin-left:auto; font-size:12px; font-weight:700; color:var(--emerald);">201 Created</span>
+            </div>
+            <div class="term-win" style="border-radius:9px;">
+              <div class="term-body" style="padding:8px 11px; font-size:11.8px;"><span class="ps-dim">// Response Body (JSON)</span>
+{
+  <span class="str">"id"</span>: <span class="ps-ok">"3fa85f64-5717-4562-b3fc-2c963f66afa6"</span>
+}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>② Terminal — Build &amp; Verify Solution</span>
+            <span style="color:#34d399;">0 Errors</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">PS D:\MyApp&gt;</span> <span class="ps-cmd">dotnet build</span>
+<span class="ps-ok">  MyApp.Domain -&gt; bin\Debug\net8.0\MyApp.Domain.dll</span>
+<span class="ps-ok">  MyApp.Application -&gt; bin\Debug\net8.0\MyApp.Application.dll</span>
+<span class="ps-ok">  MyApp.Infrastructure -&gt; bin\Debug\net8.0\MyApp.Infrastructure.dll</span>
+<span class="ps-ok">  MyApp.API -&gt; bin\Debug\net8.0\MyApp.API.dll</span>
+<span class="ps-ok">Build succeeded. 0 Warning(s), 0 Error(s)</span></div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>③ Thứ tự build <code class="inline">Domain → Application → Infrastructure → API</code> chứng minh Dependency Rule chuẩn xác!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: BEST PRACTICES -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Best Practices khi dựng Clean Architecture</h1>
+          <p class="subtitle">3 thói quen giúp codebase .NET của bạn vừa sạch, vừa dễ mở rộng khi team có thêm nhiều thành viên.</p>
+        </div>
+
+        <div class="explain-list" style="flex:1; justify-content:space-evenly; gap:14px;">
+          <div class="panel tint-cobalt" style="padding:18px 20px;">
+            <div class="panel-head">
+              <span class="step-pill sp-cobalt">① EXTENSION METHOD CHO TỪNG TẦNG</span>
+            </div>
+            <p class="body-text">Mỗi project tự viết <code class="inline">DependencyInjection.cs</code> (<code class="inline">AddApplication()</code>, <code class="inline">AddInfrastructure()</code>). Nhờ vậy <code class="inline">Program.cs</code> không bị phình to hàng trăm dòng đăng ký service.</p>
+          </div>
+
+          <div class="panel tint-emerald" style="padding:18px 20px;">
+            <div class="panel-head">
+              <span class="step-pill sp-emerald">② TÁCH BẠCH ENTITY VÀ DTO</span>
+            </div>
+            <p class="body-text">Entity thuộc về <code class="inline">Domain</code> để bảo vệ nghiệp vụ. DTO thuộc về <code class="inline">Application</code> để giao tiếp với Client — tuyệt đối không trả thẳng Entity ra JSON.</p>
+          </div>
+
+          <div class="panel tint-violet" style="padding:18px 20px;">
+            <div class="panel-head">
+              <span class="step-pill sp-violet">③ CÂN NHẮC CQRS KHI DỰ ÁN LỚN</span>
+            </div>
+            <p class="body-text">Khi <code class="inline">ProductService</code> lên tới 1000+ dòng, hãy tách từng hành động thành <strong>Command / Query</strong> (dùng <code class="inline">MediatR</code> hoặc tự viết Handler) để mỗi file chỉ làm đúng 1 việc.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <span>④ Clean Architecture không bắt buộc dùng MediatR — giữ đơn giản trước, nâng cấp sau khi cần!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: 3 COMMON MISTAKES -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi Kinh Điển Người Mới Hay Mắc</h1>
+          <p class="subtitle">Tránh ngay 3 cái bẫy này để không biến Clean Architecture thành "rối rắm Architecture".</p>
+        </div>
+
+        <div class="explain-list" style="flex:1; justify-content:space-evenly; gap:14px;">
+          <div class="panel tint-crimson" style="padding:18px 20px;">
+            <div class="panel-head">
+              <span class="step-pill sp-crimson">① LỖI THAM CHIẾU NGƯỢC</span>
+            </div>
+            <p class="body-text">Cài <code class="inline">Microsoft.EntityFrameworkCore</code> thẳng vào <code class="inline">Domain</code> hoặc cho <code class="inline">Application</code> trỏ ra <code class="inline">Infrastructure</code> — phá vỡ hoàn toàn mục đích tách tầng.</p>
+          </div>
+
+          <div class="panel tint-amber" style="padding:18px 20px;">
+            <div class="panel-head">
+              <span class="step-pill sp-amber">② OVER-ENGINEERING (LẠM DỤNG)</span>
+            </div>
+            <p class="body-text">Làm app CRUD nhỏ chỉ có 3–4 bảng nhưng cũng dựng 4 project, 10 lớp Interface/Wrapper giống hệt nhau — tốn thời gian gấp đôi không cần thiết.</p>
+          </div>
+
+          <div class="panel tint-crimson" style="padding:18px 20px;">
+            <div class="panel-head">
+              <span class="step-pill sp-crimson">③ ANEMIC DOMAIN MODEL ("DOMAIN RỖNG")</span>
+            </div>
+            <p class="body-text">Class trong <code class="inline">Domain</code> chỉ toàn <code class="inline">{ get; set; }</code> không có hàm xử lý, rồi dồn hết if/else nghiệp vụ ra Controller hoặc Service.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-amber">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>④ Nguyên tắc thực chiến: App nhỏ dùng Vertical Slice / 1 project; App lớn nhiều rule hãy dùng Clean Architecture!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: RECAP & NEXT TOPIC 28 TEASER -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng kết Topic 27 &amp; Bước tiếp theo</h1>
+          <p class="subtitle">Nắm vững Clean Architecture là bạn đã mở khóa tư duy thiết kế hệ thống .NET chuẩn kỹ sư Backend!</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">① TRỌN BỘ 4 TẦNG CLEAN ARCHITECTURE</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card violet">
+              <div class="sub-title" style="color:var(--violet);">1. Domain</div>
+              <p class="sub-desc">Entities, Rules &amp; Repo Interfaces (0 phụ thuộc).</p>
+            </div>
+            <div class="sub-card cobalt">
+              <div class="sub-title" style="color:var(--cobalt);">2. Application</div>
+              <p class="sub-desc">Use Cases, DTOs &amp; Validation (chỉ biết Domain).</p>
+            </div>
+            <div class="sub-card teal">
+              <div class="sub-title" style="color:var(--teal);">3. Infrastructure</div>
+              <p class="sub-desc">EF Core, SQL Server, Email, Redis (thực thi Interface).</p>
+            </div>
+            <div class="sub-card amber">
+              <div class="sub-title" style="color:var(--amber);">4. API</div>
+              <p class="sub-desc">Controllers mỏng &amp; <code class="inline">Program.cs</code> lắp ghép DI.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel dark-ink">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② NHÁ HÀNG TOPIC 28</span>
+            <span class="panel-title">Unit Test &amp; Integration Test trong .NET</span>
+          </div>
+          <p class="body-text">Đã tách Interface sạch ở Topic 27 rồi, giờ dùng ngay để test tự động không cần chạm DB thật:</p>
+          <div class="grid-2" style="gap:8px; margin-top:2px;">
+            <div style="background:#1e2230; border:1px solid #2e3447; border-radius:9px; padding:9px 11px;">
+              <strong style="color:#60a5fa; font-size:13.5px;">xUnit + Moq / NSubstitute</strong>
+              <p style="color:#cbd5e1; font-size:12.8px; margin-top:2px;">Unit Test tầng Domain &amp; Application chạy trong vài mili-giây.</p>
+            </div>
+            <div style="background:#1e2230; border:1px solid #2e3447; border-radius:9px; padding:9px 11px;">
+              <strong style="color:#34d399; font-size:13.5px;">WebApplicationFactory</strong>
+              <p style="color:#cbd5e1; font-size:12.8px; margin-top:2px;">Integration Test gọi thẳng HTTP Endpoint thật từ A đến Z.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span>③ Lưu lại bộ slide để dựng base dự án &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> đón xem Topic 28 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>

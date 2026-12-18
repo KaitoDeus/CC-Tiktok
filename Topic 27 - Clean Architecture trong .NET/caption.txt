@@ -1,0 +1,10 @@
+Topic 27 — Clean Architecture trong .NET 8+ 🏛️
+
+Code chạy được là chưa đủ, chuẩn kỹ sư Backend .NET phải tách tầng sạch để dễ bảo trì và viết Test! Vuốt từng ảnh để nắm trọn Clean Architecture:
+• Slide 02–04: Vì sao bỏ N-Layer truyền thống, Dependency Rule 4 tầng & cấu trúc Solution chuẩn
+• Slide 05–08: Đi sâu từng tầng Domain → Application → Infrastructure → API kèm code C# thực tế
+• Slide 09–12: Luồng chạy runtime, Best Practices, 3 lỗi kinh điển & nhá hàng Topic 28 (Unit Test)
+
+Lưu lại bộ slide để dựng base dự án .NET và Follow @kaitodeus để đón xem Topic 28 nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #cleanarchitecture #softwarearchitecture #backend #laptrinh #coding #vibecoding
