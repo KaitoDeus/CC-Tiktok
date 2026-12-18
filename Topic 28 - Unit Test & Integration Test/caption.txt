@@ -1,0 +1,12 @@
+Topic 28 — Unit Test & Integration Test trong .NET (xUnit, Moq, WebApplicationFactory) 🧪
+
+Sửa 1 dòng code mà run tay cả chục API trên Swagger là quá khứ rồi! Vuốt từng ảnh để nắm trọn bộ kiểm thử tự động chuẩn Backend .NET:
+• Slide 02–03: Phân biệt Unit Test vs Integration Test & tách project xUnit chuẩn
+• Slide 04–05: Tư duy AAA Pattern (Arrange - Act - Assert) với [Fact] & [Theory]
+• Slide 06–07: Cô lập Service khỏi Database bằng Moq & đọc kết quả Test Explorer
+• Slide 08–10: Test toàn bộ HTTP Endpoint với WebApplicationFactory<Program>
+• Slide 11–12: 3 lỗi kinh điển khi viết test & nhá hàng Topic 29 (EF Core Performance)
+
+Lưu lại bộ slide để áp dụng ngay vào dự án .NET và Follow @kaitodeus để đón xem Topic 29 nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #unittest #integrationtest #xunit #moq #backend #laptrinh #coding #vibecoding
