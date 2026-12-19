@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 35: Message Queue & Event-Driven với RabbitMQ + MassTransit (9:16 Self-Study)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f7f8fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef0f4;
+      --bg-ink: #0f172a;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfe3eb;
+      --border-strong: #c7cdd9;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --orange: #c2410c;
+      --orange-soft: #fff7ed;
+      --orange-border: #fed7aa;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 52px 54px 116px 40px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 37px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 16.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.tint-orange { background: var(--orange-soft); border-color: var(--orange-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #1e293b;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.2px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-orange { background: var(--orange); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 16px;
+      color: var(--text-body);
+      line-height: 1.46;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 12.8px;
+      font-weight: 700;
+      padding: 4px 13px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .grid-3 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .sub-card.orange { background: var(--orange-soft); border-color: var(--orange-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14.3px;
+      color: var(--text-body);
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 34px;
+    }
+    .ide-tab-list { display: flex; align-items: stretch; }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 7px 13px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.emerald-top { border-top-color: #34d399; }
+    .ide-tab.violet-top { border-top-color: #a78bfa; }
+    .ide-tab.amber-top { border-top-color: #fbbf24; }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 11px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.6px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+    .ps-err { color: #fb7185; font-weight: 600; }
+
+    /* RabbitMQ Management UI & Swagger Mockup */
+    .web-win {
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .web-bar {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--text-body);
+    }
+    .web-dots { display: flex; gap: 5px; }
+    .web-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .rmq-head {
+      background: #ea580c;
+      color: #ffffff;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .rmq-tabs {
+      display: flex;
+      gap: 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+    .rmq-tab-active {
+      background: rgba(255,255,255,0.22);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    /* Solution Explorer Mockup */
+    .sol-tree {
+      background: #161821;
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.6px;
+    }
+    .sol-head {
+      background: #1e212d;
+      border-bottom: 1px solid #2b3040;
+      padding: 7px 14px;
+      font-size: 11.8px;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+    .sol-body {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      line-height: 1.42;
+    }
+    .sol-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sol-tag {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 13.4px;
+      line-height: 1.5;
+      padding: 11px 13px 11px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-emerald {
+      background: rgba(16, 185, 129, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-amber {
+      background: rgba(245, 158, 11, 0.14);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 22px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 7px;
+      color: #4b5563;
+      font-size: 11px;
+      user-select: none;
+    }
+    .g {
+      width: 24px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .num { color: #fca5a5; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+    .a-violet { background: #c4b5fd; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+    .num-dot {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-violet { background: var(--violet-soft); border: 1px solid var(--violet-border); color: #4c1d95; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #1e293b; color: #f8fafc; }
+
+    /* Semantic Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.8px;
+      line-height: 1.36;
+    }
+    thead th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    tbody th { font-weight: 700; color: var(--text-main); background: #fafbfc; }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child th, tr:last-child td { border-bottom: none; }
+
+    /* Pipeline / Architecture Flow Boxes */
+    .arch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .arch-node {
+      flex: 1;
+      border-radius: 11px;
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .arch-arrow {
+      font-weight: 800;
+      color: var(--text-muted);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 52px 54px 116px 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 35 • 9:16</span>
+      <span>Message Queue &amp; Event-Driven (.NET)</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- ==================== SLIDE 02 ==================== -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Đừng Gọi HTTP Nối Chuỗi Cho Tác Vụ Chậm</h1>
+          <p class="subtitle">Khi Order API gọi thẳng Email &amp; Kho bằng HTTP, chỉ 1 service sập là cả hệ thống đứng hình.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Cách Cũ: HTTP Đồng Bộ (Synchronous)</span>
+          </div>
+          <div class="arch-row">
+            <div class="arch-node" style="border-color:var(--crimson-border);">
+              <strong style="font-size:13.5px;">Order API</strong>
+              <span style="font-size:12px;color:var(--text-muted);">Chờ 3.5s...</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="border-color:var(--crimson-border);">
+              <strong style="font-size:13.5px;">Kho API</strong>
+              <span style="font-size:12px;color:var(--emerald);">OK (0.5s)</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:#ffe4e6;border-color:#fda4af;">
+              <strong style="font-size:13.5px;color:var(--crimson);">Mail API</strong>
+              <span style="font-size:12px;color:var(--crimson);">Timeout 504!</span>
+            </div>
+          </div>
+          <p class="body-text">Khách bấm <strong>Đặt hàng</strong> phải chờ cả dây chuyền xong. Mail server nghẽn → đơn hàng báo lỗi oan.</p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Chuyển Sang Event-Driven</span></div>
+
+        <div class="panel tint-emerald">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">② Cách Mới: Message Queue (Bất Đồng Bộ)</span>
+          </div>
+          <p class="body-text">
+            Order API lưu đơn xong chỉ cần đẩy 1 message <code class="inline">OrderCreated</code> vào <strong>RabbitMQ</strong> rồi trả về <code class="inline">202 Accepted</code> sau <strong>12ms</strong>. Các service khác tự rút việc ra làm sau!
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tiêu chí</th>
+                <th>HTTP Trực tiếp</th>
+                <th class="hi">Message Queue</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Tốc độ phản hồi</th>
+                <td>Chậm (cộng dồn)</td>
+                <td class="hi">Cực nhanh (~ms)</td>
+              </tr>
+              <tr>
+                <th>Độ phụ thuộc</th>
+                <td>Chặt (Tight Coupling)</td>
+                <td class="hi">Độc lập (Loose)</td>
+              </tr>
+              <tr>
+                <th>Khi Consumer sập</th>
+                <td>Mất request / Lỗi 500</td>
+                <td class="hi">Message nằm chờ ở Queue</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Ghi nhớ:</strong> Dùng HTTP khi cần kết quả <em>ngay lập tức</em>; dùng Message Queue cho việc <em>làm sau được</em> (gửi mail, xuất PDF, trừ kho).</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 03 ==================== -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Kiến Trúc Cốt Lõi: Producer → Broker → Consumer</h1>
+          <p class="subtitle">Nắm 3 vai trò chính và phân biệt đúng Command vs Event trước khi viết code.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Luồng Đi Của 1 Message Trong RabbitMQ</span>
+          </div>
+          <div class="arch-row">
+            <div class="arch-node" style="background:var(--cobalt-soft);border-color:var(--cobalt-border);">
+              <strong style="font-size:14px;color:var(--cobalt);">Producer</strong>
+              <span style="font-size:12.5px;color:var(--text-body);">Order API<br>(Bắn Event)</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:var(--orange-soft);border-color:var(--orange-border);">
+              <strong style="font-size:14px;color:var(--orange);">Broker</strong>
+              <span style="font-size:12.5px;color:var(--text-body);">RabbitMQ<br>(Exchange + Queue)</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:var(--violet-soft);border-color:var(--violet-border);">
+              <strong style="font-size:14px;color:var(--violet);">Consumers</strong>
+              <span style="font-size:12.5px;color:var(--text-body);">Email &amp; Kho<br>(Nhận &amp; Xử lý)</span>
+            </div>
+          </div>
+          <p class="body-text">
+            <strong>Exchange</strong> là bưu điện phân loại thư; <strong>Queue</strong> là hòm thư chờ Consumer đến lấy.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ 2 Kiểu Giao Tiếp Hay Nhầm</span></div>
+
+        <div class="grid-2">
+          <div class="sub-card cobalt">
+            <div class="sub-title">1. Command (<code class="inline">Send</code>)</div>
+            <div class="sub-desc">
+              Ra lệnh cho <strong>đúng 1 nơi</strong> làm việc cụ thể.<br><br>
+              • Tên động từ: <code class="inline">ChargePayment</code><br>
+              • Mô hình: <strong>1 → 1</strong> (Queue đích danh)
+            </div>
+          </div>
+          <div class="sub-card violet">
+            <div class="sub-title">2. Event (<code class="inline">Publish</code>)</div>
+            <div class="sub-desc">
+              Thông báo việc <strong>đã xảy ra</strong> cho ai cần thì nghe.<br><br>
+              • Tên quá khứ: <code class="inline">OrderCreated</code><br>
+              • Mô hình: <strong>1 → Nhiều</strong> (Pub/Sub)
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Ghi nhớ:</strong> Trong kiến trúc Event-Driven, Producer chỉ cần <code class="inline">Publish</code> — không bao giờ cần biết có bao nhiêu Consumer đang lắng nghe.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 04 ==================== -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Chạy RabbitMQ Trong 10 Giây Với Docker</h1>
+          <p class="subtitle">Không cần cài đặt phức tạp — dựng sẵn Broker + giao diện quản lý trực quan.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab amber-top">docker-compose.yml</div>
+            </div>
+            <span class="ide-lang">YAML</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">services:</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">  <span class="fn">rabbitmq:</span></span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-amber">1</span></span><span class="c">    <span class="kw">image:</span> <span class="str">rabbitmq:3-management</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    <span class="kw">ports:</span></span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">      - <span class="str">"5672:5672"</span>   <span class="cm"># Cổng AMQP cho .NET</span></span></div>
+            <div class="cl hl"><span class="ln">6</span><span class="g"><span class="anno a-teal">3</span></span><span class="c">      - <span class="str">"15672:15672"</span> <span class="cm"># Cổng Web Dashboard</span></span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    <span class="kw">environment:</span></span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">      <span class="ty">RABBITMQ_DEFAULT_USER</span>: guest</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">      <span class="ty">RABBITMQ_DEFAULT_PASS</span>: guest</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Mở Trình Duyệt Kiểm Tra Dashboard</span></div>
+
+        <div class="web-win">
+          <div class="web-bar">
+            <div class="web-dots">
+              <span class="web-dot" style="background:#ef4444;"></span>
+              <span class="web-dot" style="background:#f59e0b;"></span>
+              <span class="web-dot" style="background:#10b981;"></span>
+            </div>
+            <span>http://localhost:15672/#/queues</span>
+            <span style="color:var(--emerald);font-weight:700;">● Running</span>
+          </div>
+          <div class="rmq-head">
+            <span>🐇 RabbitMQ Management</span>
+            <div class="rmq-tabs">
+              <span>Overview</span>
+              <span>Exchanges</span>
+              <span class="rmq-tab-active">Queues</span>
+            </div>
+          </div>
+          <div class="table-wrap" style="border:none;border-radius:0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Queue Name</th>
+                  <th>State</th>
+                  <th>Ready</th>
+                  <th>Unacked</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code class="inline">order-created</code></td>
+                  <td style="color:var(--emerald);font-weight:700;">running</td>
+                  <td>0</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td><code class="inline">order-created_error</code></td>
+                  <td style="color:var(--emerald);font-weight:700;">running</td>
+                  <td>0</td>
+                  <td>0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Ghi nhớ:</strong> Luôn chọn tag <code class="inline" style="background:#1e293b;color:#fde68a;border-color:#334155;">-management</code> để có Web UI theo dõi message tồn đọng theo thời gian thực.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 05 ==================== -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tại Sao Chọn MassTransit Thay Vì Code Thuần?</h1>
+          <p class="subtitle">MassTransit giống như "EF Core" của thế giới Message Queue trong .NET.</p>
+        </div>
+
+        <div class="sol-tree">
+          <div class="sol-head">
+            <span>📁 Solution Explorer — EventDrivenDemo.sln</span>
+            <span style="color:#6ee7b7;">NuGet: MassTransit.RabbitMQ</span>
+          </div>
+          <div class="sol-body">
+            <div class="sol-row">
+              <span>📦 <strong>Contracts</strong> <span style="color:#94a3b8;">(Class Library)</span></span>
+              <span class="sol-tag" style="background:#1e3a8a;color:#93c5fd;">Chứa record Event</span>
+            </div>
+            <div class="sol-row" style="padding-left:18px;color:#cbd5e1;">
+              <span>└── 📄 OrderCreated.cs</span>
+              <span style="color:#64748b;">Shared</span>
+            </div>
+            <div class="sol-row">
+              <span>🌐 <strong>OrderApi</strong> <span style="color:#94a3b8;">(Web API - Producer)</span></span>
+              <span class="sol-tag" style="background:#064e3b;color:#6ee7b7;">Publish Event</span>
+            </div>
+            <div class="sol-row">
+              <span>⚙️ <strong>NotificationWorker</strong> <span style="color:#94a3b8;">(Worker - Consumer)</span></span>
+              <span class="sol-tag" style="background:#4c1d95;color:#ddd6fe;">Consume Event</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ So Sánh Nhanh</span></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tính năng</th>
+                <th>RabbitMQ.Client thuần</th>
+                <th class="hi">MassTransit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Tạo Exchange/Queue</th>
+                <td>Tự khai báo thủ công</td>
+                <td class="hi">Tự động theo tên Type</td>
+              </tr>
+              <tr>
+                <th>Serialize JSON</th>
+                <td>Tự convert byte[]</td>
+                <td class="hi">Tự động hoàn toàn</td>
+              </tr>
+              <tr>
+                <th>Retry &amp; Lỗi (_error)</th>
+                <td>Tự code từ đầu</td>
+                <td class="hi">Tích hợp sẵn 1 dòng</td>
+              </tr>
+              <tr>
+                <th>Đổi Broker khác</th>
+                <td>Viết lại toàn bộ</td>
+                <td class="hi">Đổi 1 dòng sang Kafka/Azure</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Ghi nhớ:</strong> Cài đúng 1 gói <code class="inline">MassTransit.RabbitMQ</code> cho cả Producer &amp; Consumer là đủ chạy Production.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 06 ==================== -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bước 1: Định Nghĩa Message Contract</h1>
+          <p class="subtitle">Contract là bản "giao kèo" dữ liệu chung mà cả Producer và Consumer cùng đọc.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">OrderCreated.cs</div>
+              <div class="ide-tab muted">Contracts.csproj</div>
+            </div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">namespace</span> <span class="ty">Contracts.Events</span>;</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl-emerald"><span class="ln">3</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c"><span class="kw">public record</span> <span class="ty">OrderCreated</span>(</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    <span class="ty">Guid</span> OrderId,</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">    <span class="kw">string</span> CustomerEmail,</span></div>
+            <div class="cl hl"><span class="ln">6</span><span class="g"><span class="anno a-violet">3</span></span><span class="c">    <span class="kw">decimal</span> TotalAmount</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">);</span></div>
+          </div>
+          <div class="ide-status">
+            <span>Contracts / OrderCreated.cs</span>
+            <span>Immutable record</span>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ 3 Quy Tắc Vàng Khi Viết Contract</span></div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong>Chung Namespace:</strong> MassTransit định tuyến message dựa theo <em>Full Type Name</em> (<code class="inline">Contracts.Events:OrderCreated</code>). Phải để ở project dùng chung.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <p class="body-text"><strong>Dùng <code class="inline">record</code> &amp; Tên Quá Khứ:</strong> <code class="inline">record</code> bất biến (immutable) rất hợp làm event; đặt tên <code class="inline">OrderCreated</code> thể hiện việc đã xong.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-violet">3</span>
+            <p class="body-text"><strong>Payload Gọn Nhẹ:</strong> Chỉ gửi ID và dữ liệu cần thiết — tuyệt đối không nhét cả file ảnh hay danh sách hàng nghìn dòng vào Queue.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Ghi nhớ:</strong> Tách riêng project <code class="inline">Contracts</code> để cả <code class="inline">OrderApi</code> và <code class="inline">NotificationWorker</code> cùng reference.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 07 ==================== -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bước 2: Cấu Hình Producer &amp; Publish Event</h1>
+          <p class="subtitle">Chỉ vài dòng trong <code class="inline">Program.cs</code> để API bắn event vào RabbitMQ cực gọn.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">OrderApi / Program.cs</div>
+            </div>
+            <span class="ide-lang">C#</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">builder.Services.<span class="fn">AddMassTransit</span>(x =&gt; {</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">    x.<span class="fn">UsingRabbitMq</span>((ctx, cfg) =&gt; {</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">        cfg.<span class="fn">Host</span>(<span class="str">"localhost"</span>, <span class="str">"/"</span>, h =&gt; {</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">            h.<span class="fn">Username</span>(<span class="str">"guest"</span>);</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">            h.<span class="fn">Password</span>(<span class="str">"guest"</span>);</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">        });</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    });</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">});</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl-emerald"><span class="ln">10</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">app.<span class="fn">MapPost</span>(<span class="str">"/orders"</span>, <span class="kw">async</span> (<span class="ty">IPublishEndpoint</span> bus) =&gt; {</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">    <span class="kw">var</span> id = <span class="ty">Guid</span>.<span class="fn">NewGuid</span>();</span></div>
+            <div class="cl hl-emerald"><span class="ln">12</span><span class="g"><span class="anno a-violet">3</span></span><span class="c">    <span class="kw">await</span> bus.<span class="fn">Publish</span>(<span class="kw">new</span> <span class="ty">OrderCreated</span>(id, <span class="str">"a@b.com"</span>, <span class="num">250000</span>));</span></div>
+            <div class="cl"><span class="ln">13</span><span class="g"></span><span class="c">    <span class="kw">return</span> <span class="ty">Results</span>.<span class="fn">Accepted</span>(<span class="kw">value</span>: <span class="kw">new</span> { OrderId = id });</span></div>
+            <div class="cl"><span class="ln">14</span><span class="g"></span><span class="c">});</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong>AddMassTransit:</strong> Khởi tạo kết nối tới RabbitMQ container ở <code class="inline">localhost:5672</code>.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <p class="body-text"><strong>Inject <code class="inline">IPublishEndpoint</code>:</strong> Scoped service của MassTransit để phát event ngay trong Endpoint/Controller.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-violet">3</span>
+            <p class="body-text"><strong>Gọi <code class="inline">bus.Publish(...)</code>:</strong> Đẩy message vào Exchange rồi trả HTTP <code class="inline">202 Accepted</code> ngay lập tức.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Ghi nhớ:</strong> <code class="inline">202 Accepted</code> nghĩa là <em>"Tôi đã nhận đơn và đang xử lý nền"</em> — chuẩn REST cho tác vụ bất đồng bộ.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 08 ==================== -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bước 3: Viết Consumer Lắng Nghe Event</h1>
+          <p class="subtitle">Mỗi service quan tâm chỉ cần implement <code class="inline">IConsumer&lt;T&gt;</code> là tự nhận được message.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab violet-top">OrderCreatedConsumer.cs</div>
+              <div class="ide-tab muted">Program.cs</div>
+            </div>
+            <span class="ide-lang">C#</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-violet">1</span></span><span class="c"><span class="kw">public class</span> <span class="ty">OrderCreatedConsumer</span> : <span class="ty">IConsumer</span>&lt;<span class="ty">OrderCreated</span>&gt;</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl-emerald"><span class="ln">3</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">    <span class="kw">public async</span> <span class="ty">Task</span> <span class="fn">Consume</span>(<span class="ty">ConsumeContext</span>&lt;<span class="ty">OrderCreated</span>&gt; ctx)</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">        <span class="kw">var</span> msg = ctx.Message;</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">        <span class="cm">// Giả lập gửi Email xác nhận đơn</span></span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">        <span class="ty">Console</span>.<span class="fn">WriteLine</span>(<span class="str">$"Gui mail cho {msg.CustomerEmail}..."</span>);</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">        <span class="kw">await</span> <span class="ty">Task</span>.<span class="fn">Delay</span>(<span class="num">1500</span>, ctx.CancellationToken);</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Đăng Ký Consumer Trong Program.cs</span></div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">NotificationWorker / Program.cs</div>
+            </div>
+            <span class="ide-lang">C#</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c">builder.Services.<span class="fn">AddMassTransit</span>(x =&gt; {</span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-cobalt">3</span></span><span class="c">    x.<span class="fn">AddConsumer</span>&lt;<span class="ty">OrderCreatedConsumer</span>&gt;();</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    x.<span class="fn">UsingRabbitMq</span>((ctx, cfg) =&gt; {</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">        cfg.<span class="fn">Host</span>(<span class="str">"localhost"</span>);</span></div>
+            <div class="cl hl-emerald"><span class="ln">5</span><span class="g"></span><span class="c">        cfg.<span class="fn">ConfigureEndpoints</span>(ctx); <span class="cm">// Tự tạo Queue!</span></span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">    });</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">});</span></div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-violet">
+          <span>③ <strong>Ghi nhớ:</strong> Gọi <code class="inline">ConfigureEndpoints(ctx)</code> để MassTransit tự động tạo Queue <code class="inline">order-created</code> và nối dây vào Exchange.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 09 ==================== -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Xử Lý Lỗi Thông Minh: Retry &amp; Dead-Letter Queue</h1>
+          <p class="subtitle">Khi SMTP mail bị sập tạm thời, MassTransit tự thử lại chứ không làm mất đơn hàng.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">① Vòng Đời Khi Consumer Gặp Exception</span>
+          </div>
+          <div class="arch-row">
+            <div class="arch-node" style="background:var(--cobalt-soft);border-color:var(--cobalt-border);">
+              <strong style="font-size:13.5px;">Consumer Lỗi</strong>
+              <span style="font-size:12px;color:var(--text-body);">Throw Exception</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:var(--amber-soft);border-color:var(--amber-border);">
+              <strong style="font-size:13.5px;color:var(--amber);">Retry 3 Lần</strong>
+              <span style="font-size:12px;color:var(--text-body);">Mỗi lần cách 5s</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:var(--crimson-soft);border-color:var(--crimson-border);">
+              <strong style="font-size:13.5px;color:var(--crimson);">*_error Queue</strong>
+              <span style="font-size:12px;color:var(--text-body);">Giữ lại kiểm tra</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Bật Retry Chỉ Với 1 Dòng Code</span></div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab amber-top">Program.cs</div>
+            </div>
+            <span class="ide-lang">C#</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c">x.<span class="fn">UsingRabbitMq</span>((ctx, cfg) =&gt; {</span></div>
+            <div class="cl hl-amber"><span class="ln">2</span><span class="g"><span class="anno a-amber">2</span></span><span class="c">    cfg.<span class="fn">UseMessageRetry</span>(r =&gt; r.<span class="fn">Interval</span>(<span class="num">3</span>, <span class="ty">TimeSpan</span>.<span class="fn">FromSeconds</span>(<span class="num">5</span>)));</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    cfg.<span class="fn">ConfigureEndpoints</span>(ctx);</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">});</span></div>
+          </div>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">② Dead-Letter Queue (Hàng Đợi Lỗi)</span>
+          </div>
+          <p class="body-text">
+            Nếu thử lại đủ 3 lần vẫn sập, MassTransit tự động chuyển message sang queue <code class="inline">order-created_error</code> kèm lý do Exception trong header — bạn có thể sửa bug rồi đẩy lại (requeue) mà <strong>không mất 1 dữ liệu nào</strong>.
+          </p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Ghi nhớ:</strong> Luôn cấu hình <code class="inline" style="background:#1e293b;color:#fde68a;border-color:#334155;">UseMessageRetry</code> để chống lỗi mạng chập chờn nhất thời.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10 ==================== -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Chạy Thử End-to-End: API Nhanh, Worker Chạy Nền</h1>
+          <p class="subtitle">Quan sát tốc độ phản hồi của OrderApi và log xử lý bất đồng bộ trên Worker.</p>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>🌐 Request: POST http://localhost:5000/orders</span>
+            <span style="color:#34d399;">HTTP 202 Accepted • 12ms</span>
+          </div>
+          <div class="term-body"><span class="ps-dim">// Response trả về cho khách hàng ngay lập tức:</span>
+{
+  <span class="kw">"orderId"</span>: <span class="str">"8f4c1a2e-91b0-4d3a-9c88-123456789abc"</span>
+}</div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ 1.5 Giây Sau Trên Terminal Của Worker</span></div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>⚙️ dotnet run --project NotificationWorker</span>
+            <span>PowerShell</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">info:</span> <span class="ps-dim">MassTransit[0]</span>
+      Configured endpoint <span class="ps-cmd">order-created</span>, Consumer: OrderCreatedConsumer
+<span class="ps-prompt">info:</span> <span class="ps-dim">MassTransit[0]</span>
+      Bus started: <span class="ps-ok">rabbitmq://localhost/</span>
+<span class="ps-ok">[00:35:10]</span> Nhan event OrderCreated: 8f4c1a2e...
+<span class="ps-ok">[00:35:12]</span> Gui mail cho a@b.com thanh cong!</div>
+        </div>
+
+        <div class="panel tint-emerald">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">② Điều Gì Đã Xảy Ra?</span>
+          </div>
+          <p class="body-text">
+            • Khách hàng chỉ chờ <strong>12ms</strong> đã nhận thông báo đặt hàng thành công.<br>
+            • Tác vụ gửi mail mất <strong>1.5s</strong> được <code class="inline">NotificationWorker</code> âm thầm xử lý sau, kể cả khi bạn tắt Worker bật lại thì message vẫn còn nguyên trong RabbitMQ!
+          </p>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Ghi nhớ:</strong> Cần tăng tốc xử lý? Chỉ việc bật thêm 2–3 instance <code class="inline">NotificationWorker</code> — RabbitMQ sẽ tự chia đều việc (Competing Consumers).</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11 ==================== -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi Kinh Điển Người Mới Hay Mắc</h1>
+          <p class="subtitle">Tránh 3 cái bẫy này để không mất cả buổi tối debug "tại sao Consumer không chạy".</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Lệch Namespace Contract</span>
+          </div>
+          <p class="body-text">
+            Tự copy file <code class="inline">OrderCreated.cs</code> sang 2 project với 2 namespace khác nhau (<code class="inline">OrderApi.Events</code> vs <code class="inline">Worker.Events</code>). MassTransit coi đây là <strong>2 loại message hoàn toàn khác nhau</strong> → Worker im lặng không nhận!
+          </p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② Quên Idempotency (Xử Lý Trùng Lặp)</span>
+          </div>
+          <p class="body-text">
+            Mạng chập chờn có thể khiến 1 message được giao <strong>ít nhất 1 lần (At-least-once)</strong>. Luôn kiểm tra <code class="inline">OrderId</code> đã xử lý trong DB chưa để tránh gửi 2 email hoặc trừ tiền 2 lần!
+          </p>
+        </div>
+
+        <div class="panel tint-violet">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">③ Gửi Message Quá Nặng Hoặc Không Bảo Mật</span>
+          </div>
+          <p class="body-text">
+            Đừng đẩy file PDF/Ảnh base64 vào RabbitMQ (gây tràn RAM Broker). Hãy lưu file lên S3/Disk rồi chỉ gửi <strong>FileUrl + Id</strong> qua Queue.
+          </p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>④ <strong>Mẹo Debug:</strong> Nếu Consumer không chạy, mở <code class="inline" style="background:#1e293b;color:#93c5fd;border-color:#334155;">localhost:15672</code> xem mục <strong>Exchanges → Bindings</strong> xem dây nối Queue đã khớp chưa.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12 ==================== -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng Kết &amp; Nhá Hàng Topic 36</h1>
+          <p class="subtitle">Bạn đã biết cách tách hệ thống bằng Message Queue — bước tiếp theo là quản lý tất cả cực nhàn!</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">① Checklist 4 Bước Event-Driven Chuẩn .NET</span>
+          </div>
+          <p class="body-text">
+            1. Tạo shared <code class="inline">record</code> Contract ở thư viện dùng chung.<br>
+            2. Dựng RabbitMQ bằng Docker (<code class="inline">rabbitmq:3-management</code>).<br>
+            3. Producer gọi <code class="inline">IPublishEndpoint.Publish(...)</code>.<br>
+            4. Consumer cài <code class="inline">IConsumer&lt;T&gt;</code> + bật <code class="inline">UseMessageRetry</code>.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Nhá Hàng Topic 36 (Cloud-Native)</span></div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② .NET Aspire — Điều Phối Đa Service</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title">1. Không cần tự gõ YAML</div>
+              <div class="sub-desc">Khai báo API, Worker, SQL, Redis, RabbitMQ bằng vài dòng C# thuần.</div>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title">2. Dashboard All-in-One</div>
+              <div class="sub-desc">Xem Logs, Traces &amp; Metrics xuyên suốt các service trên 1 màn hình.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Lưu lại bộ slide</strong> để áp dụng cho đồ án Microservices &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> để đón xem Topic 36 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>

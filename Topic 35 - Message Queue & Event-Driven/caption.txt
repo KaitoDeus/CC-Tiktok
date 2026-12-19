@@ -1,0 +1,11 @@
+API gọi nhau trực tiếp bằng HTTP rất dễ "sập dây chuyền" — chuyển sang Event-Driven với RabbitMQ + MassTransit để hệ thống mượt và chịu tải tốt hơn! 🐇⚡
+
+Lướt nhanh 12 slides để nắm trọn luồng giao tiếp bất đồng bộ trong .NET:
+• Slide 02–03: Vì sao cần Message Queue & phân biệt Command vs Event
+• Slide 04–05: Chạy RabbitMQ bằng Docker & lý do nên dùng MassTransit
+• Slide 06–08: Code thực chiến từ Contract (record), Producer đến Consumer
+• Slide 09–12: Retry, Dead-Letter Queue, 3 lỗi kinh điển & nhá hàng Topic 36 (.NET Aspire)
+
+Lưu lại để áp dụng cho đồ án/dự án thực tế & Follow @kaitodeus để học tiếp Phase 7 nhé! 🚀
+
+#csharp #dotnet #aspnetcore #rabbitmq #masstransit #microservices #eventdriven #backend #programming #kaitodeus
