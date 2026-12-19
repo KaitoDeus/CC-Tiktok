@@ -1,0 +1,11 @@
+Code Web API chạy ngon nhưng Frontend hỏi "API trả gì vậy anh?" suốt ngày? 😅
+
+Lướt nhanh 12 slides để biến ASP.NET Core Web API của bạn thành chuẩn Production:
+• Slide 02–05: OpenAPI & Scalar UI — thay thế Swagger cực đẹp từ .NET 9+
+• Slide 06–08: API Versioning (/api/v1, /api/v2) nâng cấp không làm sập app cũ
+• Slide 09–10: Chuẩn hóa Response với ApiResponse<T> & ProblemDetails (RFC 9457)
+• Slide 11–12: 3 lỗi kinh điển hay gặp & nhá hàng Topic 35 (RabbitMQ + MassTransit)
+
+Lưu lại để tra cứu khi dựng dự án & Follow @kaitodeus để học tiếp Phase 7 nhé! 🚀
+
+#csharp #dotnet #aspnetcore #webapi #backend #scalar #swagger #apiversioning #programming #kaitodeus

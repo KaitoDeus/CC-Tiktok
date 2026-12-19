@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 34: API Documentation &amp; Versioning Trong .NET (9:16 Self-Study)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f7f8fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef0f4;
+      --bg-ink: #0f172a;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfe3eb;
+      --border-strong: #c7cdd9;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 54px 56px 136px 42px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 11px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 35px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 16.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #1e293b;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.2px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 15.6px;
+      color: var(--text-body);
+      line-height: 1.44;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 12.8px;
+      font-weight: 700;
+      padding: 4px 13px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14px;
+      color: var(--text-body);
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 34px;
+    }
+    .ide-tab-list { display: flex; align-items: stretch; }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 7px 13px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.emerald-top { border-top-color: #34d399; }
+    .ide-tab.violet-top { border-top-color: #a78bfa; }
+    .ide-tab.amber-top { border-top-color: #fbbf24; }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 11px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.2px;
+      line-height: 1.48;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+    .ps-err { color: #fb7185; font-weight: 600; }
+
+    /* Scalar Desktop Browser Mockup */
+    .scalar-win {
+      background: #0f1117;
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      color: #e2e8f0;
+    }
+    .browser-bar {
+      background: #1b1f2a;
+      border-bottom: 1px solid #2b3040;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .browser-dots { display: flex; gap: 5px; }
+    .b-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .browser-url {
+      flex: 1;
+      background: #0d1017;
+      border: 1px solid #2b3040;
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.2px;
+      color: #93c5fd;
+    }
+    .scalar-body {
+      display: grid;
+      grid-template-columns: 165px 1fr;
+      min-height: 250px;
+    }
+    .scalar-sidebar {
+      background: #131620;
+      border-right: 1px solid #262b38;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+    }
+    .scalar-nav-item {
+      padding: 5px 7px;
+      border-radius: 6px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .scalar-nav-item.active {
+      background: rgba(59, 130, 246, 0.16);
+      color: #f8fafc;
+      font-weight: 700;
+    }
+    .http-tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .ht-get { background: rgba(52, 211, 153, 0.2); color: #34d399; }
+    .ht-post { background: rgba(96, 165, 250, 0.2); color: #60a5fa; }
+    .scalar-main {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .scalar-ep-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .scalar-btn {
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .scalar-box {
+      background: #161923;
+      border: 1px solid #262b38;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 11.4px;
+      line-height: 1.44;
+    }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.4px;
+      line-height: 1.48;
+      padding: 11px 13px 11px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-violet {
+      background: rgba(167, 139, 250, 0.14);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 22px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 7px;
+      color: #4b5563;
+      font-size: 10.8px;
+      user-select: none;
+    }
+    .g {
+      width: 24px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .at { color: #fca5a5; font-weight: 600; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+    .a-violet { background: #c4b5fd; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+    .num-dot {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14.8px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-violet { background: var(--violet-soft); border: 1px solid var(--violet-border); color: #4c1d95; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #1e293b; color: #f8fafc; }
+
+    /* Semantic Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.6px;
+      line-height: 1.36;
+    }
+    thead th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    tbody th { font-weight: 700; color: var(--text-main); background: #fafbfc; }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child th, tr:last-child td { border-bottom: none; }
+
+    /* Pipeline Step Stack */
+    .pipe-stack { display: flex; flex-direction: column; gap: 6px; }
+    .pipe-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 13px;
+    }
+    .pipe-left { display: flex; align-items: center; gap: 9px; }
+    .pipe-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 54px 56px 136px 42px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 34 • 9:16</span>
+      <span>API Documentation &amp; Versioning</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- ==================== SLIDE 02 ==================== -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Code API Xong, Sao Team Vẫn Kêu?</h1>
+          <p class="subtitle">API chạy được chưa đủ — không có tài liệu và quản lý phiên bản rất dễ gãy hệ thống.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① 2 Nỗi Đau Kinh Điển Khi Hợp Tác</span>
+          </div>
+          <p class="body-text">
+            • <strong>Mù thông tin:</strong> Frontend suốt ngày phải nhắn hỏi <em>"Endpoint này nhận JSON gì, trả field tên gì?"</em><br>
+            • <strong>Sửa 1 chỗ, sập cả app cũ:</strong> Bạn đổi tên field <code class="inline">price</code> → <code class="inline">unitPrice</code>, lập tức app mobile bản cũ crash hàng loạt (<em>Breaking Change</em>).
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ 4 Trụ Cột Của Web API Chuyên Nghiệp</span></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Bộ 4 Chuẩn Production Trong .NET</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card cobalt">
+              <div class="sub-title">1. OpenAPI Docs</div>
+              <div class="sub-desc">Tự sinh tài liệu tương tác bằng <strong>Scalar</strong> hoặc <strong>Swagger</strong> ngay từ code.</div>
+            </div>
+            <div class="sub-card violet">
+              <div class="sub-title">2. API Versioning</div>
+              <div class="sub-desc">Tách <code class="inline">/api/v1</code> và <code class="inline">/api/v2</code> để nâng cấp không làm sập client cũ.</div>
+            </div>
+            <div class="sub-card emerald">
+              <div class="sub-title">3. Response Wrapper</div>
+              <div class="sub-desc">Gói dữ liệu trả về chung một khuôn <code class="inline">ApiResponse&lt;T&gt;</code>.</div>
+            </div>
+            <div class="sub-card amber">
+              <div class="sub-title">4. ProblemDetails</div>
+              <div class="sub-desc">Chuẩn hóa JSON báo lỗi theo chuẩn quốc tế RFC 9457.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Ghi nhớ:</strong> Tài liệu rõ + Versioning an toàn + Response đồng nhất là dấu hiệu nhận biết Backend chuyên nghiệp.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 03 ==================== -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>OpenAPI Là Gì? Scalar vs Swagger</h1>
+          <p class="subtitle">Từ .NET 9+, Microsoft bỏ Swashbuckle mặc định — nhường sân cho OpenAPI &amp; Scalar.</p>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Phân Biệt OpenAPI &amp; Giao Diện UI</span>
+          </div>
+          <p class="body-text">
+            • <strong>OpenAPI Spec (<code class="inline">openapi/v1.json</code>):</strong> File JSON mô tả mọi route, kiểu dữ liệu, status code.<br>
+            • <strong>Swagger UI / Scalar UI:</strong> Chỉ là lớp giao diện web đọc file JSON đó để bạn xem và bấm test trực tiếp.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Nên Chọn Giao Diện Nào?</span></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:28%;">Tiêu chí</th>
+                <th style="width:36%;">Swagger UI</th>
+                <th class="hi" style="width:36%;">Scalar UI (.NET 9+)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Độ phổ biến</th>
+                <td>Quen thuộc từ .NET 6–8</td>
+                <td class="hi">Chuẩn mới cực hot 2025–2026</td>
+              </tr>
+              <tr>
+                <th>Giao diện</th>
+                <td>Cổ điển, hơi chật trên mobile</td>
+                <td class="hi">Hiện đại, Dark/Light mượt mà</td>
+              </tr>
+              <tr>
+                <th>Code mẫu</th>
+                <td>Chỉ sinh lệnh <code class="inline">curl</code></td>
+                <td class="hi">Sinh sẵn C#, JS fetch, Python, cURL</td>
+              </tr>
+              <tr>
+                <th>Cấu hình</th>
+                <td>Cần cài <code class="inline">Swashbuckle</code></td>
+                <td class="hi">1 dòng <code class="inline">MapScalarApiReference()</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Khuyên dùng:</strong> Dự án mới từ .NET 9+ hãy dùng <code class="inline">Microsoft.AspNetCore.OpenApi</code> + <strong>Scalar</strong>; dự án cũ giữ Swagger vẫn hoàn toàn ổn.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 04 ==================== -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bật Scalar Docs Chỉ Với 5 Dòng Code</h1>
+          <p class="subtitle">Cài đúng 2 gói NuGet chính chủ và gắn vào pipeline trong <code class="inline">Program.cs</code>.</p>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>① Terminal — Cài Gói NuGet</span>
+            <span>PowerShell</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">PS D:\ShopApi&gt;</span> <span class="ps-cmd">dotnet add package Microsoft.AspNetCore.OpenApi</span>
+<span class="ps-prompt">PS D:\ShopApi&gt;</span> <span class="ps-cmd">dotnet add package Scalar.AspNetCore</span>
+<span class="ps-ok">✓ Đã thêm 2 package vào ShopApi.csproj</span></div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Đăng Ký Trong Program.cs</span></div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Program.cs</div>
+              <div class="ide-tab muted">ShopApi.csproj</div>
+            </div>
+            <span class="ide-lang">C# • .NET 9+</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">using</span> Scalar.AspNetCore;</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">builder.Services.<span class="fn">AddOpenApi</span>();</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c"><span class="kw">var</span> app = builder.<span class="fn">Build</span>();</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c"></span></div>
+            <div class="cl hl"><span class="ln">6</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c"><span class="kw">if</span> (app.Environment.<span class="fn">IsDevelopment</span>())</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl"><span class="ln">8</span><span class="g"><span class="anno a-violet">3</span></span><span class="c">    app.<span class="fn">MapOpenApi</span>();             <span class="cm">// /openapi/v1.json</span></span></div>
+            <div class="cl hl"><span class="ln">9</span><span class="g"><span class="anno a-amber">4</span></span><span class="c">    app.<span class="fn">MapScalarApiReference</span>(); <span class="cm">// /scalar/v1</span></span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+          <div class="ide-status"><span>UTF-8 • C# 13</span><span>0 Errors</span></div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong><code class="inline">AddOpenApi()</code> + <code class="inline">MapOpenApi()</code>:</strong> Tự động quét toàn bộ endpoint để xuất file JSON chuẩn OpenAPI.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">4</span>
+            <p class="body-text"><strong><code class="inline">MapScalarApiReference()</code>:</strong> Mở giao diện tại <code class="inline">https://localhost:5001/scalar/v1</code> (nhớ bọc trong <code class="inline">IsDevelopment()</code>).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 05 ==================== -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Viết Docs Chi Tiết &amp; Test Trực Tiếp</h1>
+          <p class="subtitle">Gắn mô tả ngay trên endpoint để Scalar tự dựng ví dụ JSON &amp; nút Test Request.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab violet-top">OrderEndpoints.cs</div>
+            </div>
+            <span class="ide-lang">Minimal API</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c">app.<span class="fn">MapPost</span>(<span class="str">"/api/v1/orders"</span>, <span class="fn">CreateOrder</span>)</span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">   .<span class="fn">WithSummary</span>(<span class="str">"Tạo đơn hàng mới"</span>)</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-violet">2</span></span><span class="c">   .<span class="fn">Produces</span>&lt;<span class="ty">OrderDto</span>&gt;(<span class="ok">201</span>)</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">   .<span class="fn">ProducesProblem</span>(<span class="err">400</span>);</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Giao Diện Scalar Tự Sinh Cho Frontend</span></div>
+
+        <div class="scalar-win">
+          <div class="browser-bar">
+            <div class="browser-dots">
+              <span class="b-dot" style="background:#fb7185;"></span>
+              <span class="b-dot" style="background:#fbbf24;"></span>
+              <span class="b-dot" style="background:#34d399;"></span>
+            </div>
+            <div class="browser-url">localhost:5001/scalar/v1#tag/orders</div>
+          </div>
+          <div class="scalar-body">
+            <div class="scalar-sidebar">
+              <div style="color:#64748b;font-weight:700;padding:2px 4px;">ORDERS</div>
+              <div class="scalar-nav-item"><span class="http-tag ht-get">GET</span> /orders</div>
+              <div class="scalar-nav-item active"><span class="http-tag ht-post">POST</span> /orders</div>
+            </div>
+            <div class="scalar-main">
+              <div class="scalar-ep-head">
+                <span style="font-weight:700;font-size:13.5px;color:#f8fafc;">Tạo đơn hàng mới</span>
+                <span class="scalar-btn">▶ Test Request</span>
+              </div>
+              <div class="scalar-box">
+                <span class="cm">// Request Body (JSON)</span><br>
+                { <span class="str">"productId"</span>: <span class="ok">42</span>, <span class="str">"qty"</span>: <span class="ok">2</span> }
+              </div>
+              <div class="scalar-box">
+                <span class="ok">201 Created</span> &nbsp;|&nbsp; <span class="err">400 Bad Request</span><br>
+                <span class="cm">// Client Snippet: fetch('/api/v1/orders', ...)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Mẹo hay:</strong> Nếu dùng <strong>Controller</strong>, chỉ cần bật <code class="inline">GenerateDocumentationFile</code> và viết <code class="inline">/// &lt;summary&gt;</code> là Docs tự hiện đầy đủ.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 06 ==================== -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>API Versioning: Nâng Cấp Không Gãy App</h1>
+          <p class="subtitle">Khi thay đổi làm vỡ tương thích ngược, đừng sửa đè — hãy mở phiên bản <code class="inline">v2</code>.</p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">① Khi Nào Bắt Buộc Phải Lên v2?</span>
+          </div>
+          <p class="body-text">
+            • Đổi tên hoặc xóa field trong JSON trả về (<code class="inline">total</code> → <code class="inline">grandTotal</code>).<br>
+            • Đổi kiểu dữ liệu (<code class="inline">id: int</code> → <code class="inline">Guid</code>) hoặc thêm tham số bắt buộc mới.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ 3 Cách Truyền Version Phổ Biến</span></div>
+
+        <div class="pipe-stack">
+          <div class="pipe-item" style="border-color:var(--cobalt-border);background:var(--cobalt-soft);">
+            <div class="pipe-left">
+              <span class="pipe-badge sp-cobalt">1. URL Path</span>
+              <div>
+                <div class="sub-title" style="font-size:14.8px;"><code class="inline">/api/v1/products</code> → <code class="inline">/api/v2/products</code></div>
+                <div class="sub-desc">Rõ ràng nhất, dễ cache, dễ test trên trình duyệt. <strong>(Khuyên dùng)</strong></div>
+              </div>
+            </div>
+          </div>
+          <div class="pipe-item">
+            <div class="pipe-left">
+              <span class="pipe-badge sp-violet">2. Query String</span>
+              <div>
+                <div class="sub-title" style="font-size:14.8px;"><code class="inline">/api/products?api-version=2.0</code></div>
+                <div class="sub-desc">Giữ nguyên URL gốc, client chỉ cần truyền thêm query param.</div>
+              </div>
+            </div>
+          </div>
+          <div class="pipe-item">
+            <div class="pipe-left">
+              <span class="pipe-badge sp-teal">3. HTTP Header</span>
+              <div>
+                <div class="sub-title" style="font-size:14.8px;"><code class="inline">X-Api-Version: 2.0</code></div>
+                <div class="sub-desc">URL sạch đẹp nhất nhưng khó gõ test nhanh trên trình duyệt.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Nguyên tắc:</strong> Giữ <code class="inline" style="background:#1e293b;color:#93c5fd;border-color:#334155;">v1</code> chạy ổn định cho người dùng chưa update app, song song mở <code class="inline" style="background:#1e293b;color:#c4b5fd;border-color:#334155;">v2</code> cho tính năng mới.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 07 ==================== -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Cấu Hình Asp.Versioning Trong .NET</h1>
+          <p class="subtitle">Dùng bộ thư viện chuẩn <code class="inline">Asp.Versioning</code> để quản lý version tự động.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Cài Gói Theo Mô Hình Bạn Dùng</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card cobalt">
+              <div class="sub-title">Minimal API</div>
+              <div class="sub-desc"><code class="inline">Asp.Versioning.Http</code></div>
+            </div>
+            <div class="sub-card violet">
+              <div class="sub-title">Controllers</div>
+              <div class="sub-desc"><code class="inline">Asp.Versioning.Mvc</code> + <code class="inline">ApiExplorer</code></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">Program.cs</div>
+            </div>
+            <span class="ide-lang">C# • Versioning Setup</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c">builder.Services.<span class="fn">AddApiVersioning</span>(opt =&gt;</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">    opt.DefaultApiVersion = <span class="kw">new</span> <span class="ty">ApiVersion</span>(1, 0);</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">    opt.AssumeDefaultVersionWhenUnspecified = <span class="kw">true</span>;</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">    opt.ReportApiVersions = <span class="kw">true</span>;</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">});</span></div>
+          </div>
+          <div class="ide-status"><span>Asp.Versioning.Http v8.x</span><span>Ready</span></div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <p class="body-text"><strong>Default + AssumeDefault:</strong> Nếu client gọi quên ghi version, tự động fallback về <code class="inline">1.0</code>.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">3</span>
+            <p class="body-text"><strong>ReportApiVersions:</strong> Tự gắn header <code class="inline">api-supported-versions</code> và <code class="inline">api-deprecated-versions</code> vào response.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 08 ==================== -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Áp Dụng v1 &amp; v2 Lên Endpoint Thực Tế</h1>
+          <p class="subtitle">Hỗ trợ mượt mà cả Controller truyền thống lẫn Minimal API hiện đại.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ProductsController.cs</div>
+            </div>
+            <span class="ide-lang">Controller</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-amber">1</span></span><span class="c">[<span class="at">ApiVersion</span>(<span class="str">"1.0"</span>, Deprecated = <span class="kw">true</span>)]</span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">[<span class="at">ApiVersion</span>(<span class="str">"2.0"</span>)]</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">[<span class="at">Route</span>(<span class="str">"api/v{version:apiVersion}/[controller]"</span>)]</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c"><span class="kw">public class</span> <span class="ty">ProductsController</span> : <span class="ty">ControllerBase</span></span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">    [<span class="at">HttpGet</span>, <span class="at">MapToApiVersion</span>(<span class="str">"1.0"</span>)] <span class="kw">public</span> IActionResult <span class="fn">GetV1</span>() =&gt; ...</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    [<span class="at">HttpGet</span>, <span class="at">MapToApiVersion</span>(<span class="str">"2.0"</span>)] <span class="kw">public</span> IActionResult <span class="fn">GetV2</span>() =&gt; ...</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab violet-top">ProductEndpoints.cs</div>
+            </div>
+            <span class="ide-lang">Minimal API</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl-violet"><span class="ln">1</span><span class="g"><span class="anno a-violet">3</span></span><span class="c"><span class="kw">var</span> vSet = app.<span class="fn">NewApiVersionSet</span>()</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">    .<span class="fn">HasDeprecatedApiVersion</span>(<span class="kw">new</span>(1, 0)).<span class="fn">HasApiVersion</span>(<span class="kw">new</span>(2, 0)).<span class="fn">Build</span>();</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c"><span class="kw">var</span> api = app.<span class="fn">MapGroup</span>(<span class="str">"/api/v{version:apiVersion}/products"</span>)</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">             .<span class="fn">WithApiVersionSet</span>(vSet);</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">api.<span class="fn">MapGet</span>(<span class="str">"/"</span>, <span class="fn">GetV2</span>).<span class="fn">MapToApiVersion</span>(<span class="kw">new</span>(2, 0));</span></div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-amber">
+          <span>③ <strong>Best Practice:</strong> Luôn đánh dấu <code class="inline">Deprecated = true</code> cho <code class="inline">v1</code> một thời gian để báo cho Frontend kịp nâng cấp trước khi xóa hẳn.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 09 ==================== -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Chuẩn Hóa Response Với ApiResponse&lt;T&gt;</h1>
+          <p class="subtitle">Tạm biệt cảnh endpoint thì trả mảng trần, endpoint lại trả chuỗi text.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Khi Không Chuẩn Hóa</span>
+          </div>
+          <p class="body-text">
+            • <code class="inline">GET /users</code> trả <code class="inline">[ {...} ]</code> — <code class="inline">POST /orders</code> trả <code class="inline">{ id: 1 }</code> — Lỗi lại trả <code class="inline">"Not found"</code>.<br>
+            → Frontend phải viết hàng chục đoạn <code class="inline">if/else</code> để đoán cấu trúc JSON!
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Đóng Gói Chung 1 Khuôn (Envelope Pattern)</span></div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">ApiResponse.cs</div>
+            </div>
+            <span class="ide-lang">C# Record</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">public record</span> <span class="ty">ApiResponse</span>&lt;<span class="ty">T</span>&gt;(</span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-emerald">1</span></span><span class="c">    <span class="kw">bool</span> Success,</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">    <span class="kw">string</span> Message,</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"><span class="anno a-violet">3</span></span><span class="c">    <span class="ty">T</span>? Data = <span class="kw">default</span>,</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-crimson">4</span></span><span class="c">    <span class="ty">List</span>&lt;<span class="kw">string</span>&gt;? Errors = <span class="kw">null</span>)</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    <span class="kw">public static</span> <span class="ty">ApiResponse</span>&lt;<span class="ty">T</span>&gt; <span class="fn">Ok</span>(<span class="ty">T</span> data, <span class="kw">string</span> msg = <span class="str">"Thành công"</span>)</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">        =&gt; <span class="kw">new</span>(<span class="kw">true</span>, msg, data);</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Lợi ích:</strong> Frontend chỉ cần viết <strong>1 Interceptor</strong> duy nhất đọc <code class="inline">res.success</code>, <code class="inline">res.data</code> và <code class="inline">res.message</code> cho toàn bộ dự án!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10 ==================== -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Chuẩn Hóa Lỗi Bằng ProblemDetails</h1>
+          <p class="subtitle">Chuẩn quốc tế RFC 9457 tích hợp sẵn trong ASP.NET Core — không lộ StackTrace.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Program.cs</div>
+            </div>
+            <span class="ide-lang">C# • Built-in</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">builder.Services.<span class="fn">AddProblemDetails</span>();</span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">app.<span class="fn">UseExceptionHandler</span>(); <span class="cm">// Tự bắt lỗi 500</span></span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-violet">3</span></span><span class="c">app.<span class="fn">UseStatusCodePages</span>(); <span class="cm">// Tự format 404/401</span></span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ JSON Trả Về Khi Gặp Lỗi (400 / 404)</span></div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>HTTP/1.1 404 Not Found — application/problem+json</span>
+            <span style="color:#fb7185;">RFC 9457</span>
+          </div>
+          <div class="term-body">{
+  <span class="kw">"type"</span>: <span class="str">"https://tools.ietf.org/html/rfc9110#section-15.5.5"</span>,
+  <span class="kw">"title"</span>: <span class="str">"Không tìm thấy sản phẩm"</span>,
+  <span class="kw">"status"</span>: <span class="ps-err">404</span>,
+  <span class="kw">"detail"</span>: <span class="str">"Product ID 999 không tồn tại trong hệ thống."</span>,
+  <span class="kw">"traceId"</span>: <span class="ps-ok">"00-8f4a21c9b3e14a7d-01"</span>
+}</div>
+        </div>
+
+        <div class="takeaway tk-violet">
+          <span>③ <strong>Thực tế:</strong> Khi User báo lỗi, chỉ cần xin mã <code class="inline">traceId</code> là Backend tra ra đúng dòng log trong 3 giây!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11 ==================== -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi Kinh Điển Hay Gặp Khi Làm API</h1>
+          <p class="subtitle">Tránh ngay 3 sai lầm này để API không vừa hở sườn vừa làm khổ đồng đội.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Để Lộ Scalar / Swagger Lên Production</span>
+          </div>
+          <p class="body-text">
+            Quên bọc <code class="inline">if (app.Environment.IsDevelopment())</code> khiến ai cũng vào xem được toàn bộ API nội bộ.<br>
+            → <strong>Cách sửa:</strong> Chỉ mở ở Dev, hoặc khóa bằng Auth nếu muốn xem trên Staging.
+          </p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② Hở Chút Là Tăng Version Lên v2, v3</span>
+          </div>
+          <p class="body-text">
+            Chỉ thêm 1 field optional mới (không làm hỏng code cũ) thì <strong>không cần</strong> lên <code class="inline">v2</code>.<br>
+            → <strong>Cách sửa:</strong> Chỉ tăng version khi có <em>Breaking Change</em> thật sự để khỏi phải bảo trì quá nhiều bản.
+          </p>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">③ Trả HTTP 200 OK Cho Mọi Loại Lỗi</span>
+          </div>
+          <p class="body-text">
+            Nhét <code class="inline">success: false</code> vào status <code class="inline">200 OK</code> làm công cụ monitoring &amp; HTTP client tưởng API vẫn thành công.<br>
+            → <strong>Cách sửa:</strong> Luôn trả đúng HTTP Status Code (<code class="inline">400</code>, <code class="inline">401</code>, <code class="inline">404</code>, <code class="inline">500</code>) kèm body chuẩn.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12 ==================== -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng Kết Topic 34 &amp; Bước Tiếp Theo</h1>
+          <p class="subtitle">API đã đẹp, có tài liệu và nâng cấp an toàn — sẵn sàng mở rộng đa service.</p>
+        </div>
+
+        <div class="panel tint-emerald">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">① Checklist Chuẩn Hóa Web API</span>
+          </div>
+          <p class="body-text">
+            ✔ <strong>OpenAPI + Scalar:</strong> Docs tương tác đẹp, test nhanh tại <code class="inline">/scalar/v1</code>.<br>
+            ✔ <strong>API Versioning:</strong> Tách <code class="inline">/api/v1</code> &amp; <code class="inline">/api/v2</code>, đánh dấu <code class="inline">Deprecated</code> đúng lúc.<br>
+            ✔ <strong>Response &amp; Error:</strong> Đồng nhất bằng <code class="inline">ApiResponse&lt;T&gt;</code> &amp; <code class="inline">ProblemDetails</code>.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Bạn Sẽ Học Gì Ở Topic 35?</span></div>
+
+        <div class="panel tint-violet">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">② Nhá Hàng Topic 35: Message Queue &amp; Event-Driven</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title">RabbitMQ</div>
+              <div class="sub-desc">Đẩy việc gửi mail, trừ kho vào hàng đợi thay vì bắt user chờ.</div>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title">MassTransit</div>
+              <div class="sub-desc">Giao tiếp bất đồng bộ giữa các microservice cực gọn trong .NET.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Lưu lại bộ slide</strong> để áp dụng ngay vào dự án &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> để đón xem Topic 35 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>
