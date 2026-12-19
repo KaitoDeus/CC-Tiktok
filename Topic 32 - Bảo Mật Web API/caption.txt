@@ -1,12 +1,12 @@
-API chạy ngon ở localhost chưa đủ — lên Production mà thiếu 4 lớp bảo mật này là dễ toang ngay! 🛡️
+Topic 32 — Bảo Mật Web API Trong .NET 🛡️
 
-Lướt nhanh 12 slides để nắm trọn bộ giáp cơ bản cho ASP.NET Core Web API:
-• Slide 02–03: 4 lớp phòng thủ & ép HTTPS / HSTS
-• Slide 04–05: Sửa lỗi CORS kinh điển & cấu hình Whitelist chuẩn
-• Slide 06–07: Rate Limiting tích hợp sẵn trong .NET chống spam (HTTP 429)
-• Slide 08–09: Giấu API Key bằng User Secrets (Dev) & Environment Variables (Prod)
+Code chạy ngon ở localhost là chưa đủ — lên Production mà hở 4 lớp này là rất dễ sập server hoặc lộ dữ liệu! Vuốt từng ảnh để nắm trọn bộ giáp bảo vệ ASP.NET Core Web API:
+• Slide 02–03: 4 lớp phòng thủ mặc định & ép HTTPS / HSTS mã hóa đường truyền
+• Slide 04–05: Sửa lỗi CORS kinh điển trên trình duyệt & cấu hình Whitelist chuẩn (né bẫy AllowAnyOrigin)
+• Slide 06–07: Rate Limiting tích hợp sẵn từ .NET 7+ chống spam & trả về HTTP 429
+• Slide 08–09: Tách mật khẩu khỏi Git bằng User Secrets (Dev) & Environment Variables (Prod)
 • Slide 10–12: Thứ tự Middleware chuẩn, 3 lỗi hay gặp & nhá hàng Topic 33 (Docker & Docker Compose)
 
-Lưu lại để tra cứu khi deploy & Follow @kaitodeus để học tiếp Phase 7 nhé! 🚀
+Lưu lại để rà soát trước mỗi lần deploy & Follow @kaitodeus để bước vào Phase 7 nhé! 🚀
 
-#csharp #dotnet #aspnetcore #webapi #backend #security #cors #ratelimiting #programming #kaitodeus
+#csharp #dotnet #dotnetcore #aspnetcore #webapi #backend #security #laptrinh #coding #vibecoding
