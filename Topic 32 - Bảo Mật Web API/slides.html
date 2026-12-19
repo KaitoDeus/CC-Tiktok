@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 32: Bảo Mật Web API Trong .NET (9:16 Self-Study)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f7f8fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef0f4;
+      --bg-ink: #0f172a;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfe3eb;
+      --border-strong: #c7cdd9;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 58px 60px 156px 42px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 35px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 16.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .ico {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: -3px;
+    }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #1e293b;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.2px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 15.8px;
+      color: var(--text-body);
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 12.8px;
+      font-weight: 700;
+      padding: 4px 13px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14.2px;
+      color: var(--text-body);
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 34px;
+    }
+    .ide-tab-list { display: flex; align-items: stretch; }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 7px 13px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.emerald-top { border-top-color: #34d399; }
+    .ide-tab.violet-top { border-top-color: #a78bfa; }
+    .ide-tab.crimson-top { border-top-color: #fb7185; }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 11px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.2px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+    .ps-err { color: #fb7185; font-weight: 600; }
+
+    /* Browser DevTools Console Mockup */
+    .devtools-win {
+      background: #1e1f22;
+      border: 1px solid #35373f;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .devtools-bar {
+      background: #2b2d30;
+      border-bottom: 1px solid #3c3f41;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'Inter', sans-serif;
+      font-size: 11.8px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .devtools-tabs { display: flex; gap: 12px; }
+    .devtools-tab.active { color: #60a5fa; border-bottom: 2px solid #60a5fa; padding-bottom: 2px; }
+    .devtools-err {
+      background: #2c161a;
+      border-left: 3px solid #f43f5e;
+      padding: 10px 13px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12px;
+      line-height: 1.48;
+      color: #fda4af;
+      overflow-wrap: anywhere;
+    }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.6px;
+      line-height: 1.5;
+      padding: 11px 13px 11px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-crimson {
+      background: rgba(244, 63, 94, 0.16);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 22px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 7px;
+      color: #4b5563;
+      font-size: 10.8px;
+      user-select: none;
+    }
+    .g {
+      width: 24px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .at { color: #fca5a5; font-weight: 600; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+    .a-violet { background: #c4b5fd; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+    .num-dot {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14.8px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-violet { background: var(--violet-soft); border: 1px solid var(--violet-border); color: #4c1d95; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #1e293b; color: #f8fafc; }
+
+    /* Semantic Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.8px;
+      line-height: 1.36;
+    }
+    thead th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    tbody th { font-weight: 700; color: var(--text-main); background: #fafbfc; }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child th, tr:last-child td { border-bottom: none; }
+
+    /* Pipeline Step Stack */
+    .pipe-stack { display: flex; flex-direction: column; gap: 6px; }
+    .pipe-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 13px;
+    }
+    .pipe-left { display: flex; align-items: center; gap: 9px; }
+    .pipe-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 58px 60px 156px 42px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 32 • 9:16</span>
+      <span>Bảo Mật Web API Trong .NET</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- ==================== SLIDE 02 ==================== -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Chạy Local Ngon, Lên Prod Dễ Toang?</h1>
+          <p class="subtitle">API không có lớp giáp bảo vệ sẽ sập hoặc lộ dữ liệu chỉ sau vài phút online.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① 3 Cơn Ác Mộng Khi Deploy API</span>
+          </div>
+          <p class="body-text">
+            • <strong>CORS mở toang:</strong> Web lạ tự ý gọi API bằng cookie người dùng.<br>
+            • <strong>Không Rate Limit:</strong> Bot spam 10.000 req/giây → sập Database.<br>
+            • <strong>Lộ Secret lên Git:</strong> Push nhầm mật khẩu SQL / JWT Key vào repo.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Cần 4 Lớp Giáp Mặc Định</span></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Bộ 4 Bảo Vệ Chuẩn ASP.NET Core</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card emerald">
+              <div class="sub-title">1. HTTPS &amp; HSTS</div>
+              <div class="sub-desc">Mã hóa dữ liệu trên đường truyền, chặn nghe lén MITM.</div>
+            </div>
+            <div class="sub-card cobalt">
+              <div class="sub-title">2. CORS Policy</div>
+              <div class="sub-desc">Chỉ cho phép Frontend đúng domain được gọi API.</div>
+            </div>
+            <div class="sub-card violet">
+              <div class="sub-title">3. Rate Limiting</div>
+              <div class="sub-desc">Giới hạn số request/IP, trả về HTTP 429 khi spam.</div>
+            </div>
+            <div class="sub-card amber">
+              <div class="sub-title">4. Secrets &amp; Env</div>
+              <div class="sub-desc">Tách chuỗi kết nối &amp; API Key ra khỏi mã nguồn Git.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Ghi nhớ:</strong> Bảo mật không phải tính năng làm sau cùng — hãy dựng sẵn 4 lớp này ngay trong <code class="inline" style="background:#1e293b;color:#93c5fd;border-color:#334155;">Program.cs</code>.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 03 ==================== -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Lớp 1: HTTPS &amp; HSTS Mã Hóa Đường Truyền</h1>
+          <p class="subtitle">Chặn kẻ gian đọc trộm Token &amp; mật khẩu qua Wi-Fi công cộng.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① HTTP vs HTTPS</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card crimson">
+              <div class="sub-title">HTTP (Plain-text)</div>
+              <div class="sub-desc">Header <code class="inline">Authorization: Bearer ...</code> đi trần trên mạng, dễ bị bắt gói tin.</div>
+            </div>
+            <div class="sub-card emerald">
+              <div class="sub-title">HTTPS (TLS)</div>
+              <div class="sub-desc">Toàn bộ URL, Header, Body được mã hóa đầu-cuối bằng chứng chỉ SSL/TLS.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Cấu Hình Ngay Trong Program.cs</span></div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">Program.cs</div>
+              <div class="ide-tab muted">appsettings.json</div>
+            </div>
+            <span class="ide-lang">C# • .NET 8/9</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">var</span> app = builder.<span class="fn">Build</span>();</span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-emerald">1</span></span><span class="c"><span class="kw">if</span> (!app.Environment.<span class="fn">IsDevelopment</span>())</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">    app.<span class="fn">UseHsts</span>(); <span class="cm">// Mặc định 30 ngày</span></span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"></span><span class="c">}</span></div>
+            <div class="cl hl"><span class="ln">6</span><span class="g"><span class="anno a-teal">3</span></span><span class="c">app.<span class="fn">UseHttpsRedirection</span>();</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">1</span>
+            <p class="body-text">Chỉ bật <code class="inline">HSTS</code> ngoài môi trường Development để tránh trình duyệt cache ép HTTPS trên localhost.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">2</span>
+            <p class="body-text"><code class="inline">UseHsts()</code> gửi header <code class="inline">Strict-Transport-Security</code>, buộc trình duyệt tự động nâng cấp lên HTTPS.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-teal">3</span>
+            <p class="body-text"><code class="inline">UseHttpsRedirection()</code> tự chuyển mọi request <code class="inline">http://</code> sang <code class="inline">https://</code>.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Thực tế:</strong> Khi deploy sau Reverse Proxy (Nginx, Cloudflare), nhớ bật <code class="inline">UseForwardedHeaders()</code> để nhận diện đúng HTTPS.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 04 ==================== -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Lớp 2: Hiểu Đúng Lỗi CORS Kinh Điển</h1>
+          <p class="subtitle">Tại sao gọi API bằng Postman thì OK, nhưng React/Vue gọi lại báo lỗi đỏ?</p>
+        </div>
+
+        <div class="devtools-win">
+          <div class="devtools-bar">
+            <div class="devtools-tabs">
+              <span>Elements</span>
+              <span class="devtools-tab active">Console</span>
+              <span>Network</span>
+            </div>
+            <span>Chrome DevTools</span>
+          </div>
+          <div class="devtools-err">
+            ✕ Access to fetch at 'https://localhost:7001/api/orders' from origin 'http://localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Cơ Chế Same-Origin Policy</span></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Thế Nào Là Khác Origin?</span>
+          </div>
+          <p class="body-text">Trình duyệt coi là <strong>khác Origin</strong> nếu lệch bất kỳ 1 trong 3 thành phần: <code class="inline">Scheme</code> + <code class="inline">Host</code> + <code class="inline">Port</code>.</p>
+          <div class="grid-2">
+            <div class="sub-card cobalt">
+              <div class="sub-title">Frontend</div>
+              <div class="sub-desc"><code class="inline">http://localhost:3000</code></div>
+            </div>
+            <div class="sub-card violet">
+              <div class="sub-title">Backend API</div>
+              <div class="sub-desc"><code class="inline">https://localhost:7001</code></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② CORS Hoạt Động Ra Sao?</span>
+          </div>
+          <p class="body-text">
+            1. Trình duyệt gửi request (hoặc preflight <code class="inline">OPTIONS</code>) kèm header <code class="inline">Origin</code>.<br>
+            2. Server kiểm tra whitelist và trả về <code class="inline">Access-Control-Allow-Origin</code>.<br>
+            3. Không có header này → Trình duyệt <strong>tự chặn</strong> phản hồi!
+          </p>
+        </div>
+
+        <div class="takeaway tk-crimson">
+          <span>③ <strong>Ghi nhớ:</strong> Lỗi CORS hiện ở <strong>Frontend</strong>, nhưng <strong>Backend</strong> mới là nơi cấu hình cho phép (Postman không bị chặn vì không phải trình duyệt).</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 05 ==================== -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Cấu Hình CORS Chuẩn Trong .NET</h1>
+          <p class="subtitle">Đừng lười mà viết AllowAnyOrigin() trên Production!</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Program.cs</div>
+              <div class="ide-tab muted">CorsSetup</div>
+            </div>
+            <span class="ide-lang">C# • ASP.NET Core</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="cm">// 1. Đăng ký Policy</span></span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">builder.Services.<span class="fn">AddCors</span>(opt =&gt; {</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">  opt.<span class="fn">AddPolicy</span>(<span class="str">"FrontendPolicy"</span>, policy =&gt; {</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">    policy.<span class="fn">WithOrigins</span>(<span class="str">"https://app.kaitodeus.dev"</span>)</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">          .<span class="fn">AllowAnyHeader</span>()</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">          .<span class="fn">AllowAnyMethod</span>()</span></div>
+            <div class="cl hl"><span class="ln">7</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">          .<span class="fn">AllowCredentials</span>();</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">  });</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">});</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">...</span></div>
+            <div class="cl hl"><span class="ln">11</span><span class="g"><span class="anno a-violet">4</span></span><span class="c">app.<span class="fn">UseCors</span>(<span class="str">"FrontendPolicy"</span>);</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <p class="body-text">Dùng <code class="inline">WithOrigins(...)</code> liệt kê chính xác domain Frontend (không có dấu <code class="inline">/</code> ở cuối URL).</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">3</span>
+            <p class="body-text"><code class="inline">AllowCredentials()</code> (gửi Cookie/Auth) <strong>bắt buộc</strong> đi cùng <code class="inline">WithOrigins</code>, cấm dùng chung <code class="inline">AllowAnyOrigin()</code>.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-violet">4</span>
+            <p class="body-text">Đặt <code class="inline">app.UseCors()</code> <strong>trước</strong> <code class="inline">UseAuthorization()</code> và <code class="inline">MapControllers()</code>.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Mẹo hay:</strong> Đọc danh sách <code class="inline">AllowedOrigins</code> từ <code class="inline">appsettings.json</code> để Dev dùng <code class="inline">localhost:3000</code>, Prod dùng domain thật.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 06 ==================== -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Lớp 3: Rate Limiting Chống Spam (.NET 7+)</h1>
+          <p class="subtitle">Không cần cài thư viện ngoài — .NET đã tích hợp sẵn bộ giới hạn tốc độ.</p>
+        </div>
+
+        <div class="panel tint-violet">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">① Bài Toán Thực Tế</span>
+          </div>
+          <p class="body-text">
+            Một bot tự động gọi <code class="inline">POST /api/auth/login</code> hoặc <code class="inline">POST /api/otp</code> liên tục 500 lần/giây để dò mật khẩu hoặc đốt tiền SMS.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ 4 Thuật Toán Tích Hợp Sẵn</span></div>
+
+        <div class="grid-2">
+          <div class="sub-card cobalt">
+            <div class="sub-title">1. Fixed Window</div>
+            <div class="sub-desc">Tối đa N request trong mỗi khung giờ cố định (vd: 10 req / 10 giây). Đơn giản, dễ dùng nhất.</div>
+          </div>
+          <div class="sub-card teal">
+            <div class="sub-title">2. Sliding Window</div>
+            <div class="sub-desc">Chia nhỏ khung giờ thành các đoạn trượt, chống tình trạng "dồn cục" cuối phút.</div>
+          </div>
+          <div class="sub-card emerald">
+            <div class="sub-title">3. Token Bucket</div>
+            <div class="sub-desc">Cấp token đều đặn vào giỏ, cho phép bùng nổ nhẹ (burst) khi user tải trang.</div>
+          </div>
+          <div class="sub-card amber">
+            <div class="sub-title">4. Concurrency</div>
+            <div class="sub-desc">Giới hạn số request đang xử lý <strong>song song</strong> cùng lúc (rất hợp cho API xuất file nặng).</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Ghi nhớ:</strong> Dùng sẵn <code class="inline" style="background:#1e293b;color:#c4b5fd;border-color:#334155;">Microsoft.AspNetCore.RateLimiting</code> — nhẹ, hiệu năng cao và không tốn thêm package ngoài.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 07 ==================== -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Code Rate Limiting &amp; HTTP 429</h1>
+          <p class="subtitle">Chặn spam theo từng địa chỉ IP chỉ với vài dòng cấu hình.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab violet-top">Program.cs</div>
+              <div class="ide-tab muted">AuthController.cs</div>
+            </div>
+            <span class="ide-lang">C# • RateLimiter</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">builder.Services.<span class="fn">AddRateLimiter</span>(opt =&gt; {</span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-crimson">2</span></span><span class="c">  opt.RejectionStatusCode = <span class="ty">StatusCodes</span>.Status429TooManyRequests;</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">  opt.<span class="fn">AddFixedWindowLimiter</span>(<span class="str">"login"</span>, cfg =&gt; {</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"><span class="anno a-emerald">3</span></span><span class="c">    cfg.PermitLimit = <span class="str">5</span>;</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">    cfg.Window = <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(<span class="str">1</span>);</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">  });</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">});</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c"><span class="cm">// Bật middleware &amp; gắn lên Endpoint:</span></span></div>
+            <div class="cl hl"><span class="ln">9</span><span class="g"><span class="anno a-violet">4</span></span><span class="c">app.<span class="fn">UseRateLimiter</span>();</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">app.<span class="fn">MapPost</span>(<span class="str">"/login"</span>, ...).<span class="fn">RequireRateLimiting</span>(<span class="str">"login"</span>);</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Khi Client Bắn Quá 5 Lần / Phút</span></div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>HTTP Response • Swagger / curl</span>
+            <span class="ps-err">429 Too Many Requests</span>
+          </div>
+          <div class="term-body"><span class="ps-dim">HTTP/1.1</span> <span class="ps-err">429 Too Many Requests</span>
+<span class="ps-dim">Retry-After:</span> <span class="ps-warn">60</span>
+<span class="ps-dim">Content-Type:</span> application/json
+{ "error": "Bạn thao tác quá nhanh, vui lòng thử lại sau 1 phút." }</div>
+        </div>
+
+        <div class="takeaway tk-amber">
+          <span>③ <strong>Lưu ý:</strong> Trên Production, hãy dùng <code class="inline">PartitionedRateLimiter</code> theo IP hoặc UserId để 1 người spam không làm kẹt cả hệ thống.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 08 ==================== -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Lớp 4: Đừng Push Mật Khẩu Lên Git!</h1>
+          <p class="subtitle">Dùng User Secrets khi code trên máy cá nhân (Development).</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab crimson-top">appsettings.json</div>
+              <div class="ide-tab muted">❌ Tuyệt đối tránh</div>
+            </div>
+            <span class="ide-lang">JSON</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl-crimson"><span class="ln">2</span><span class="g"><span class="anno a-crimson">!</span></span><span class="c">  <span class="str">"Jwt"</span>: { <span class="str">"Key"</span>: <span class="err">"my-super-secret-key-123456"</span> },</span></div>
+            <div class="cl hl-crimson"><span class="ln">3</span><span class="g"><span class="anno a-crimson">!</span></span><span class="c">  <span class="str">"ConnectionStrings"</span>: { <span class="str">"Default"</span>: <span class="err">"...Password=123456"</span> }</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">} <span class="cm">// Bot GitHub quét lộ key trong 30 giây!</span></span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Giải Pháp: .NET User Secrets (Dev)</span></div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>Terminal • PowerShell / Bash</span>
+            <span class="ps-ok">Lưu ngoài thư mục Git</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">&gt;</span> <span class="ps-cmd">dotnet user-secrets init</span>
+<span class="ps-ok">Set UserSecretsId to 'a8f12c90-...' in MyApi.csproj.</span>
+
+<span class="ps-prompt">&gt;</span> <span class="ps-cmd">dotnet user-secrets set "Jwt:Key" "dev-secret-999"</span>
+<span class="ps-ok">Successfully saved Jwt:Key to the secret store.</span></div>
+        </div>
+
+        <div class="panel tint-emerald">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">② File secrets.json Nằm Ở Đâu?</span>
+          </div>
+          <p class="body-text">Nằm ở <code class="inline">%APPDATA%\Microsoft\UserSecrets\&lt;id&gt;\secrets.json</code> (Windows) hoặc <code class="inline">~/.microsoft/usersecrets/</code> (macOS/Linux) — hoàn toàn tách biệt khỏi thư mục code!</p>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Ghi nhớ:</strong> Trong C# vẫn gọi bình thường <code class="inline">builder.Configuration["Jwt:Key"]</code>, .NET tự động đọc từ User Secrets khi chạy Dev.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 09 ==================== -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Environment Variables Ở Production</h1>
+          <p class="subtitle">Khi deploy lên Server / Docker, thứ tự ưu tiên Config quyết định tất cả.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Thứ Tự Ghi Đè Trong IConfiguration (Thấp → Cao)</span>
+          </div>
+          <div class="table-wrap">
+            <div role="region" aria-label="Thứ tự ưu tiên cấu hình trong .NET">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ưu tiên</th>
+                    <th>Nguồn cấu hình</th>
+                    <th class="hi">Dùng ở đâu?</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>1 (Thấp)</th>
+                    <td><code class="inline">appsettings.json</code></td>
+                    <td class="hi">Config chung, không nhạy cảm</td>
+                  </tr>
+                  <tr>
+                    <th>2</th>
+                    <td><code class="inline">appsettings.{Env}.json</code></td>
+                    <td class="hi">Config theo môi trường</td>
+                  </tr>
+                  <tr>
+                    <th>3</th>
+                    <td><strong>User Secrets</strong></td>
+                    <td class="hi">Chỉ máy Dev (Development)</td>
+                  </tr>
+                  <tr>
+                    <th>4 (Cao)</th>
+                    <td><strong>Environment Variables</strong></td>
+                    <td class="hi">Production / Docker / Cloud</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Quy Tắc Đặt Tên Biến Môi Trường</span></div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Dùng 2 Dấu Gạch Dưới (__) Cho Key Lồng Nhau</span>
+          </div>
+          <p class="body-text">
+            • Trong JSON: <code class="inline">"ConnectionStrings": { "Default": "..." }</code><br>
+            • Trên Linux / Docker: <code class="inline">ConnectionStrings__Default=...</code><br>
+            • Key JWT: <code class="inline">Jwt__Key=prod-super-secret-key</code>
+          </p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Ghi nhớ:</strong> Dùng <code class="inline" style="background:#1e293b;color:#6ee7b7;border-color:#334155;">__</code> (double underscore) thay cho dấu <code class="inline" style="background:#1e293b;color:#6ee7b7;border-color:#334155;">:</code> để chạy ổn định trên cả Windows, Linux và Docker Container.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10 ==================== -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Thứ Tự Middleware Chuẩn Trong Program.cs</h1>
+          <p class="subtitle">Cấu hình đúng hết nhưng đặt sai thứ tự thì vẫn bị lỗi hoặc lọt lưới!</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Luồng Request Đi Qua Các Lớp Giáp</span>
+          </div>
+          <div class="pipe-stack">
+            <div class="pipe-item">
+              <div class="pipe-left">
+                <span class="num-dot nd-emerald">1</span>
+                <span class="body-text"><strong>HTTPS &amp; HSTS</strong> — Ép kênh truyền mã hóa</span>
+              </div>
+              <span class="pipe-badge sp-emerald">UseHttpsRedirection()</span>
+            </div>
+            <div class="pipe-item">
+              <div class="pipe-left">
+                <span class="num-dot nd-cobalt">2</span>
+                <span class="body-text"><strong>CORS</strong> — Duyệt nguồn gốc trình duyệt</span>
+              </div>
+              <span class="pipe-badge sp-cobalt">UseCors()</span>
+            </div>
+            <div class="pipe-item">
+              <div class="pipe-left">
+                <span class="num-dot nd-violet">3</span>
+                <span class="body-text"><strong>Rate Limiter</strong> — Chặn spam trước khi Auth</span>
+              </div>
+              <span class="pipe-badge sp-violet">UseRateLimiter()</span>
+            </div>
+            <div class="pipe-item">
+              <div class="pipe-left">
+                <span class="num-dot nd-amber">4</span>
+                <span class="body-text"><strong>AuthN &amp; AuthZ</strong> — Kiểm tra JWT &amp; Quyền</span>
+              </div>
+              <span class="pipe-badge sp-amber">UseAuth...()</span>
+            </div>
+            <div class="pipe-item">
+              <div class="pipe-left">
+                <span class="num-dot nd-teal">5</span>
+                <span class="body-text"><strong>Endpoints</strong> — Chạy vào Controller / Minimal API</span>
+              </div>
+              <span class="pipe-badge sp-teal">MapControllers()</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Vì Sao Sai Thứ Tự Sẽ Toang?</span></div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">② 2 Lỗi Thứ Tự Hay Gặp Nhất</span>
+          </div>
+          <p class="body-text">
+            • Đặt <code class="inline">UseCors()</code> <strong>sau</strong> <code class="inline">UseAuthorization()</code>: Request <code class="inline">OPTIONS</code> không có Token bị chặn 401 → Frontend chết cứng lỗi CORS.<br>
+            • Đặt <code class="inline">UseRateLimiter()</code> <strong>sau</strong> <code class="inline">MapControllers()</code>: Code chạy xong hết rồi mới đếm giới hạn → Vô tác dụng!
+          </p>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Mẹo nhớ nhanh:</strong> Mã hóa (HTTPS) → Cửa khẩu (CORS) → Chốt chặn (RateLimit) → Thẻ căn cước (Auth) → Vào nhà (Endpoints).</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11 ==================== -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi Kinh Điển &amp; Checklist Deploy</h1>
+          <p class="subtitle">Rà soát 4 điểm này trước khi đưa Web API lên môi trường thật.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① 3 Sai Lầm Khiến API Dễ Toang</span>
+          </div>
+          <p class="body-text">
+            <strong>1. Để <code class="inline">AllowAnyOrigin()</code> lên Prod:</strong> Bất kỳ website độc hại nào cũng gọi API ké được.<br>
+            <strong>2. Commit <code class="inline">appsettings.Production.json</code> có Secret:</strong> Lộ toàn bộ DB &amp; JWT Key trong lịch sử Git.<br>
+            <strong>3. Quên Rate Limit ở Endpoint nhạy cảm:</strong> Endpoint <code class="inline">/login</code>, <code class="inline">/register</code>, <code class="inline">/forgot-password</code> là mồi ngon cho bot brute-force.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Checklist 4 Điểm Xanh Trước Khi Ship</span></div>
+
+        <div class="grid-2">
+          <div class="sub-card emerald">
+            <div class="sub-title">✅ HTTPS + HSTS</div>
+            <div class="sub-desc">Bắt buộc HTTPS, không để HTTP trần ở Production.</div>
+          </div>
+          <div class="sub-card emerald">
+            <div class="sub-title">✅ CORS Whitelist</div>
+            <div class="sub-desc">Chỉ mở đúng domain Frontend của bạn.</div>
+          </div>
+          <div class="sub-card emerald">
+            <div class="sub-title">✅ Rate Limit (429)</div>
+            <div class="sub-desc">Test bắn liên tục thấy trả về HTTP 429 là đạt.</div>
+          </div>
+          <div class="sub-card emerald">
+            <div class="sub-title">✅ Sạch Secret Trên Git</div>
+            <div class="sub-desc">Dev dùng User Secrets, Prod dùng Env Vars / Vault.</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Tổng kết Phase 6:</strong> API chạy đúng logic mới là 50% — chạy an toàn trước người dùng thật mới là 100% chuẩn kỹ sư Backend!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12 ==================== -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tiếp Theo: Bước Vào Phase 7 — Production!</h1>
+          <p class="subtitle">API đã an toàn — giờ là lúc đóng gói mang đi chạy ở mọi nơi không sợ lỗi môi trường.</p>
+        </div>
+
+        <div class="panel dark-ink">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Nhá Hàng Topic 33</span>
+            <span class="panel-title">Docker &amp; Docker Compose Cho .NET</span>
+          </div>
+          <p class="body-text">
+            Chấm dứt câu nói kinh điển <em>"Ủa máy em chạy bình thường mà?"</em> bằng container hóa toàn bộ hệ thống!
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Bạn Sẽ Học Gì Ở Topic 33?</span></div>
+
+        <div class="grid-2">
+          <div class="sub-card cobalt">
+            <div class="sub-title">1. Dockerfile Multi-stage</div>
+            <div class="sub-desc">Build bằng SDK nặng, nhưng đóng gói chạy bằng Runtime siêu nhẹ (~100MB).</div>
+          </div>
+          <div class="sub-card teal">
+            <div class="sub-title">2. Docker Compose</div>
+            <div class="sub-desc">Chạy 1 lệnh <code class="inline">docker compose up</code> là lên cả .NET Web API + SQL Server.</div>
+          </div>
+          <div class="sub-card violet">
+            <div class="sub-title">3. Env Vars Trong Docker</div>
+            <div class="sub-desc">Áp dụng ngay kiến thức Topic 32 để truyền Secret an toàn vào Container.</div>
+          </div>
+          <div class="sub-card emerald">
+            <div class="sub-title">4. Sẵn Sàng Cloud</div>
+            <div class="sub-desc">Nền tảng để bước tiếp sang CI/CD, RabbitMQ &amp; .NET Aspire.</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Lưu lại bộ slide</strong> để tra cứu khi cấu hình bảo mật &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> để đón xem Topic 33 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>
