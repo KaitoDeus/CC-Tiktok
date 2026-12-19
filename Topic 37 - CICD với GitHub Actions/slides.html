@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 37: CI/CD với GitHub Actions cho .NET (9:16 Self-Study)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f7f8fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef0f4;
+      --bg-ink: #0f172a;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfe3eb;
+      --border-strong: #c7cdd9;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --orange: #c2410c;
+      --orange-soft: #fff7ed;
+      --orange-border: #fed7aa;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 52px 54px 116px 40px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 37px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 16.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.tint-orange { background: var(--orange-soft); border-color: var(--orange-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #1e293b;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.2px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-orange { background: var(--orange); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 16px;
+      color: var(--text-body);
+      line-height: 1.46;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 12.8px;
+      font-weight: 700;
+      padding: 4px 13px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .grid-3 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .sub-card.orange { background: var(--orange-soft); border-color: var(--orange-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14.3px;
+      color: var(--text-body);
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 34px;
+    }
+    .ide-tab-list { display: flex; align-items: stretch; }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 7px 13px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.emerald-top { border-top-color: #34d399; }
+    .ide-tab.violet-top { border-top-color: #a78bfa; }
+    .ide-tab.amber-top { border-top-color: #fbbf24; }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 11px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.6px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+    .ps-err { color: #fb7185; font-weight: 600; }
+
+    /* GitHub Web UI Mockup */
+    .web-win {
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .web-bar {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--text-body);
+    }
+    .web-dots { display: flex; gap: 5px; }
+    .web-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .gh-head {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.8px;
+      font-weight: 700;
+    }
+    .gh-tabs {
+      display: flex;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .gh-tab-active {
+      background: rgba(255,255,255,0.18);
+      color: #ffffff;
+      padding: 2px 9px;
+      border-radius: 6px;
+    }
+    .gh-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+    }
+    .gh-row:last-child { border-bottom: none; }
+
+    /* Solution Explorer Mockup */
+    .sol-tree {
+      background: #161821;
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.6px;
+    }
+    .sol-head {
+      background: #1e212d;
+      border-bottom: 1px solid #2b3040;
+      padding: 7px 14px;
+      font-size: 11.8px;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+    .sol-body {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      line-height: 1.42;
+    }
+    .sol-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sol-tag {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 13.4px;
+      line-height: 1.5;
+      padding: 11px 13px 11px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-emerald {
+      background: rgba(16, 185, 129, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-amber {
+      background: rgba(245, 158, 11, 0.14);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 22px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 7px;
+      color: #4b5563;
+      font-size: 11px;
+      user-select: none;
+    }
+    .g {
+      width: 24px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .num { color: #fca5a5; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+    .a-violet { background: #c4b5fd; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+    .num-dot {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-violet { background: var(--violet-soft); border: 1px solid var(--violet-border); color: #4c1d95; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #1e293b; color: #f8fafc; }
+
+    /* Semantic Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.8px;
+      line-height: 1.36;
+    }
+    thead th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    tbody th { font-weight: 700; color: var(--text-main); background: #fafbfc; }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child th, tr:last-child td { border-bottom: none; }
+
+    /* Pipeline / Architecture Flow Boxes */
+    .arch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .arch-node {
+      flex: 1;
+      border-radius: 11px;
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .arch-arrow {
+      font-weight: 800;
+      color: var(--text-muted);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 52px 54px 116px 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 37 • 9:16</span>
+      <span>CI/CD với GitHub Actions (.NET)</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- ==================== SLIDE 02 ==================== -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tại sao phải tự động hóa bằng CI/CD?</h1>
+          <p class="subtitle">Chấm dứt cảnh build tay, quên chạy test và deploy bằng "niềm tin"</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Nỗi đau Deploy Thủ Công</span>
+          </div>
+          <p class="body-text">
+            Code xong ở máy cá nhân → tự bấm Publish → copy file lên server. Chỉ cần <strong>quên chạy Unit Test</strong> hoặc thiếu 1 file cấu hình là sập luôn production!
+          </p>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--crimson);">❌ Máy em chạy bình thường</div>
+              <div class="sub-desc">Môi trường local khác server, dễ sót gói NuGet hoặc biến môi trường.</div>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="color:var(--crimson);">❌ Tốn sức lặp đi lặp lại</div>
+              <div class="sub-desc">Mỗi lần sửa 1 dòng code lại phải build, zip, SSH và restart tay.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Chia pipeline làm 2 nửa rõ ràng</span></div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② CI vs CD trong 15 giây</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card emerald">
+              <div class="sub-title" style="color:var(--emerald);">CI — Continuous Integration</div>
+              <div class="sub-desc">Mỗi khi push code hoặc mở PR → Tự động <strong>Restore, Build &amp; Test</strong> để phát hiện lỗi ngay lập tức.</div>
+            </div>
+            <div class="sub-card violet">
+              <div class="sub-title" style="color:var(--violet);">CD — Continuous Deployment</div>
+              <div class="sub-desc">Khi CI đã xanh → Tự động <strong>Build Docker Image</strong>, đẩy lên Registry và <strong>Deploy</strong> lên server.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Chốt lại:</strong> Với GitHub Actions, lập trình viên chỉ cần <code class="inline">git push</code> — toàn bộ quy trình kiểm tra và lên bản mới sẽ chạy tự động!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 03 ==================== -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Giải phẫu file GitHub Actions Workflow</h1>
+          <p class="subtitle">Đặt đúng thư mục, hiểu đúng 4 từ khóa cốt lõi trong YAML</p>
+        </div>
+
+        <div class="sol-tree">
+          <div class="sol-head">
+            <span>① EXPLORER — CẤU TRÚC REPOSITORY</span>
+            <span>.github/workflows/</span>
+          </div>
+          <div class="sol-body">
+            <div class="sol-row"><span>📁 MyDotNetApi/</span><span class="sol-tag" style="background:#1e293b; color:#94a3b8;">Root Repo</span></div>
+            <div class="sol-row"><span>&nbsp;&nbsp;📁 .github/workflows/</span><span class="sol-tag" style="background:#1e3a8a; color:#bfdbfe;">Bắt buộc đúng tên</span></div>
+            <div class="sol-row" style="background:rgba(52,211,153,0.12); border-radius:6px; padding:2px 4px;">
+              <span>&nbsp;&nbsp;&nbsp;&nbsp;📄 <strong style="color:#34d399;">ci-cd.yml</strong></span>
+              <span class="sol-tag" style="background:#064e3b; color:#6ee7b7;">File Pipeline</span>
+            </div>
+            <div class="sol-row"><span>&nbsp;&nbsp;📁 src/ &amp; tests/</span><span class="sol-tag" style="background:#1e293b; color:#94a3b8;">Code + Unit Test</span></div>
+            <div class="sol-row"><span>&nbsp;&nbsp;📄 Dockerfile</span><span class="sol-tag" style="background:#312e81; color:#c7d2fe;">Topic 33</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ 4 khối cấu trúc bên trong ci-cd.yml</span></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Cấu trúc phân cấp YAML</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card cobalt">
+              <div class="sub-title"><code class="inline">on:</code> (Trigger)</div>
+              <div class="sub-desc">Sự kiện kích hoạt pipeline (vd: <code class="inline">push</code> vào <code class="inline">main</code>).</div>
+            </div>
+            <div class="sub-card violet">
+              <div class="sub-title"><code class="inline">jobs:</code> (Công việc)</div>
+              <div class="sub-desc">Tập hợp các job chạy song song hoặc nối tiếp nhau.</div>
+            </div>
+            <div class="sub-card teal">
+              <div class="sub-title"><code class="inline">runs-on:</code> (Runner)</div>
+              <div class="sub-desc">Máy ảo thực thi job, thường dùng <code class="inline">ubuntu-latest</code>.</div>
+            </div>
+            <div class="sub-card emerald">
+              <div class="sub-title"><code class="inline">steps:</code> (Các bước)</div>
+              <div class="sub-desc">Danh sách lệnh <code class="inline">run</code> hoặc action có sẵn (<code class="inline">uses</code>).</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-amber">
+          <span>③ <strong>Quy tắc vàng YAML:</strong> Thụt lề bằng <strong>2 dấu cách (Space)</strong>. Tuyệt đối không dùng phím Tab kẻo GitHub báo lỗi syntax ngay!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 04 ==================== -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bước 1: Trigger &amp; Cài .NET SDK</h1>
+          <p class="subtitle">Chuẩn bị mã nguồn và môi trường trên máy ảo Runner</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">ci-cd.yml</div>
+              <div class="ide-tab muted">Dockerfile</div>
+            </div>
+            <span class="ide-lang">.github/workflows/</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">name:</span> <span class="str">DotNet CI/CD</span></span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">on:</span></span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">  <span class="kw">push:</span> { <span class="ty">branches:</span> [<span class="str">main</span>] }</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">  <span class="kw">pull_request:</span> { <span class="ty">branches:</span> [<span class="str">main</span>] }</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c"><span class="kw">jobs:</span></span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">  <span class="fn">build-and-test:</span></span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">    <span class="kw">runs-on:</span> <span class="str">ubuntu-latest</span></span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">    <span class="kw">steps:</span></span></div>
+            <div class="cl hl-emerald"><span class="ln">9</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">      - <span class="kw">uses:</span> <span class="ty">actions/checkout@v4</span></span></div>
+            <div class="cl hl-amber"><span class="ln">10</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">      - <span class="kw">uses:</span> <span class="ty">actions/setup-dotnet@v4</span></span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">        <span class="kw">with:</span></span></div>
+            <div class="cl"><span class="ln">12</span><span class="g"></span><span class="c">          <span class="ty">dotnet-version:</span> <span class="str">'8.0.x'</span></span></div>
+          </div>
+          <div class="ide-status">
+            <span>YAML • 2 spaces</span>
+            <span>Runner: ubuntu-latest</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text" style="font-size:14.8px;"><strong>Trigger đúng nhánh:</strong> Chỉ chạy khi có <code class="inline">push</code> hoặc <code class="inline">pull_request</code> vào nhánh <code class="inline">main</code>, tránh tốn phút chạy miễn phí.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <div class="body-text" style="font-size:14.8px;"><strong>Kéo source code:</strong> Máy ảo Runner mới khởi tạo sẽ trống trơn — bắt buộc phải có <code class="inline">actions/checkout@v4</code> để tải repo về.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">3</span>
+            <div class="body-text" style="font-size:14.8px;"><strong>Cài .NET SDK:</strong> <code class="inline">setup-dotnet@v4</code> cài đúng phiên bản <code class="inline">8.0.x</code> (hoặc <code class="inline">9.0.x</code>) để chạy lệnh <code class="inline">dotnet</code>.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 05 ==================== -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bước 2 (CI): Restore, Build &amp; Test</h1>
+          <p class="subtitle">Chốt chặn chất lượng — Test đỏ là dừng pipeline ngay</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">ci-cd.yml (tiếp)</div>
+            </div>
+            <span class="ide-lang">CI Steps</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">13</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">      - <span class="kw">name:</span> <span class="str">Restore dependencies</span></span></div>
+            <div class="cl"><span class="ln">14</span><span class="g"></span><span class="c">        <span class="kw">run:</span> dotnet restore</span></div>
+            <div class="cl hl-emerald"><span class="ln">15</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">      - <span class="kw">name:</span> <span class="str">Build solution</span></span></div>
+            <div class="cl"><span class="ln">16</span><span class="g"></span><span class="c">        <span class="kw">run:</span> dotnet build --no-restore -c Release</span></div>
+            <div class="cl hl-amber"><span class="ln">17</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">      - <span class="kw">name:</span> <span class="str">Run Unit &amp; Integration Tests</span></span></div>
+            <div class="cl"><span class="ln">18</span><span class="g"></span><span class="c">        <span class="kw">run:</span> dotnet test --no-build -c Release</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Kết quả hiển thị trong GitHub Actions Log</span></div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>ubuntu-latest — Run Unit &amp; Integration Tests</span>
+            <span style="color:#34d399;">● Exit Code 0</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">$</span> <span class="ps-cmd">dotnet test --no-build -c Release</span>
+<span class="ps-dim">Starting test execution, please wait...</span>
+<span class="ps-dim">A total of 1 test files matched the specified pattern.</span>
+<span class="ps-ok">Passed!  - Failed:     0, Passed:    24, Skipped:     0, Total:    24</span></div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Mẹo tối ưu:</strong> Truyền cờ <code class="inline">--no-restore</code> và <code class="inline">--no-build</code> giúp các bước sau không làm lại việc bước trước đã làm. Nếu 1 test fail, pipeline tự dừng!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 06 ==================== -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tăng tốc CI gấp 3 lần với NuGet Cache</h1>
+          <p class="subtitle">Không tải lại hàng trăm gói NuGet mỗi lần push code</p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">① Vấn đề khi chạy mặc định</span>
+          </div>
+          <p class="body-text">
+            Mỗi lần workflow chạy là một máy ảo mới. Nếu không cache, <code class="inline">dotnet restore</code> phải tải lại toàn bộ EF Core, Swagger, xUnit... rất chậm!
+          </p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab amber-top">Bật Cache chỉ với 2 dòng</div>
+            </div>
+            <span class="ide-lang">setup-dotnet@v4</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">      - <span class="kw">uses:</span> <span class="ty">actions/setup-dotnet@v4</span></span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">        <span class="kw">with:</span></span></div>
+            <div class="cl"><span class="ln">12</span><span class="g"></span><span class="c">          <span class="ty">dotnet-version:</span> <span class="str">'8.0.x'</span></span></div>
+            <div class="cl hl-emerald"><span class="ln">13</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">          <span class="ty">cache:</span> <span class="ok">true</span></span></div>
+            <div class="cl hl-emerald"><span class="ln">14</span><span class="g"></span><span class="c">          <span class="ty">cache-dependency-path:</span> <span class="str">'**/packages.lock.json'</span></span></div>
+          </div>
+          <div class="ide-status">
+            <span>RestorePackagesWithLockFile = true</span>
+            <span>~/.nuget/packages</span>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Trạng thái</th>
+                <th>Thời gian chạy CI</th>
+                <th class="hi">Tiết kiệm</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Không bật Cache</th>
+                <td>~1 phút 45 giây</td>
+                <td>Tải lại NuGet từ đầu</td>
+              </tr>
+              <tr>
+                <th>Có NuGet Cache</th>
+                <td class="hi">~35 giây ⚡</td>
+                <td class="hi">Nhanh gấp 3x lần</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Lưu ý nhỏ:</strong> Thêm <code class="inline">&lt;RestorePackagesWithLockFile&gt;true&lt;/RestorePackagesWithLockFile&gt;</code> vào <code class="inline">.csproj</code> để sinh file <code class="inline">packages.lock.json</code> cho cache hoạt động chuẩn xác.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 07 ==================== -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bước 3 (CD): Build &amp; Push Docker Image</h1>
+          <p class="subtitle">Đóng gói API thành Container ngay sau khi Test đã xanh</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab violet-top">ci-cd.yml (Job CD)</div>
+            </div>
+            <span class="ide-lang">Docker + GHCR</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">20</span><span class="g"></span><span class="c">  <span class="fn">push-docker:</span></span></div>
+            <div class="cl hl"><span class="ln">21</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">    <span class="kw">needs:</span> <span class="str">build-and-test</span></span></div>
+            <div class="cl"><span class="ln">22</span><span class="g"></span><span class="c">    <span class="kw">runs-on:</span> <span class="str">ubuntu-latest</span></span></div>
+            <div class="cl"><span class="ln">23</span><span class="g"></span><span class="c">    <span class="kw">steps:</span></span></div>
+            <div class="cl"><span class="ln">24</span><span class="g"></span><span class="c">      - <span class="kw">uses:</span> <span class="ty">actions/checkout@v4</span></span></div>
+            <div class="cl hl-emerald"><span class="ln">25</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">      - <span class="kw">uses:</span> <span class="ty">docker/login-action@v3</span></span></div>
+            <div class="cl"><span class="ln">26</span><span class="g"></span><span class="c">        <span class="kw">with:</span></span></div>
+            <div class="cl"><span class="ln">27</span><span class="g"></span><span class="c">          <span class="ty">registry:</span> <span class="str">ghcr.io</span></span></div>
+            <div class="cl"><span class="ln">28</span><span class="g"></span><span class="c">          <span class="ty">username:</span> <span class="str">${{ github.actor }}</span></span></div>
+            <div class="cl"><span class="ln">29</span><span class="g"></span><span class="c">          <span class="ty">password:</span> <span class="str">${{ secrets.GITHUB_TOKEN }}</span></span></div>
+            <div class="cl hl-amber"><span class="ln">30</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">      - <span class="kw">uses:</span> <span class="ty">docker/build-push-action@v5</span></span></div>
+            <div class="cl"><span class="ln">31</span><span class="g"></span><span class="c">        <span class="kw">with:</span></span></div>
+            <div class="cl"><span class="ln">32</span><span class="g"></span><span class="c">          <span class="ty">push:</span> <span class="ok">true</span></span></div>
+            <div class="cl"><span class="ln">33</span><span class="g"></span><span class="c">          <span class="ty">tags:</span> |</span></div>
+            <div class="cl"><span class="ln">34</span><span class="g"></span><span class="c">            <span class="str">ghcr.io/kaitodeus/api:latest</span></span></div>
+            <div class="cl"><span class="ln">35</span><span class="g"></span><span class="c">            <span class="str">ghcr.io/kaitodeus/api:${{ github.sha }}</span></span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text" style="font-size:14.6px;"><strong><code class="inline">needs: build-and-test</code>:</strong> Bắt buộc Job CI phải Pass mới được phép build Docker Image.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <div class="body-text" style="font-size:14.6px;"><strong>Đăng nhập GHCR:</strong> GitHub Container Registry dùng sẵn <code class="inline">GITHUB_TOKEN</code>, không cần tạo tài khoản ngoài!</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">3</span>
+            <div class="body-text" style="font-size:14.6px;"><strong>Gắn 2 Tag:</strong> <code class="inline">latest</code> cho bản mới nhất + <code class="inline">github.sha</code> để rollback ngay nếu bản mới lỗi.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 08 ==================== -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bảo mật với GitHub Secrets</h1>
+          <p class="subtitle">Tuyệt đối không viết mật khẩu trực tiếp vào file YAML</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Quy tắc sống còn</span>
+          </div>
+          <p class="body-text">
+            File <code class="inline">.yml</code> nằm công khai trong Git. Mọi <code class="inline">SSH_KEY</code>, <code class="inline">DOCKER_TOKEN</code> hay <code class="inline">ConnectionStrings</code> phải cất trong két sắt <strong>GitHub Secrets</strong>.
+          </p>
+        </div>
+
+        <div class="web-win">
+          <div class="web-bar">
+            <div class="web-dots">
+              <span class="web-dot" style="background:#ef4444;"></span>
+              <span class="web-dot" style="background:#f59e0b;"></span>
+              <span class="web-dot" style="background:#10b981;"></span>
+            </div>
+            <span>github.com/kaitodeus/api/settings/secrets/actions</span>
+          </div>
+          <div class="gh-head">
+            <span>② Repository Secrets</span>
+            <span style="background:#2563eb; padding:3px 10px; border-radius:6px; font-size:11.5px;">+ New repository secret</span>
+          </div>
+          <div>
+            <div class="gh-row">
+              <span>🔑 <strong>VPS_HOST</strong></span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-muted);">Updated 2 hours ago</span>
+            </div>
+            <div class="gh-row">
+              <span>🔑 <strong>VPS_SSH_KEY</strong></span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-muted);">Updated yesterday</span>
+            </div>
+            <div class="gh-row">
+              <span>🔑 <strong>DB_CONNECTION_STRING</strong></span>
+              <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-muted);">Updated 3 days ago</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ide-win">
+          <div class="code-rows" style="padding:10px 14px;">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="cm"># Cách gọi trong workflow.yml:</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"><span class="ty">host:</span> <span class="str">${{ secrets.VPS_HOST }}</span></span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c"><span class="ty">key:</span>  <span class="str">${{ secrets.VPS_SSH_KEY }}</span></span></div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>An toàn tuyệt đối:</strong> Khi chạy pipeline, GitHub tự động che giá trị secret thành dấu <code class="inline">***</code> trong toàn bộ log!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 09 ==================== -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bước 4 (CD): Tự động Deploy lên VPS</h1>
+          <p class="subtitle">Kéo Docker Image mới về server và khởi động lại tự động</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">ci-cd.yml (Job Deploy)</div>
+            </div>
+            <span class="ide-lang">SSH Action</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">37</span><span class="g"></span><span class="c">  <span class="fn">deploy:</span></span></div>
+            <div class="cl hl"><span class="ln">38</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">    <span class="kw">needs:</span> <span class="str">push-docker</span></span></div>
+            <div class="cl"><span class="ln">39</span><span class="g"></span><span class="c">    <span class="kw">runs-on:</span> <span class="str">ubuntu-latest</span></span></div>
+            <div class="cl"><span class="ln">40</span><span class="g"></span><span class="c">    <span class="kw">steps:</span></span></div>
+            <div class="cl hl-emerald"><span class="ln">41</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">      - <span class="kw">uses:</span> <span class="ty">appleboy/ssh-action@v1.0.3</span></span></div>
+            <div class="cl"><span class="ln">42</span><span class="g"></span><span class="c">        <span class="kw">with:</span></span></div>
+            <div class="cl"><span class="ln">43</span><span class="g"></span><span class="c">          <span class="ty">host:</span> <span class="str">${{ secrets.VPS_HOST }}</span></span></div>
+            <div class="cl"><span class="ln">44</span><span class="g"></span><span class="c">          <span class="ty">username:</span> <span class="str">ubuntu</span></span></div>
+            <div class="cl"><span class="ln">45</span><span class="g"></span><span class="c">          <span class="ty">key:</span> <span class="str">${{ secrets.VPS_SSH_KEY }}</span></span></div>
+            <div class="cl hl-amber"><span class="ln">46</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">          <span class="ty">script:</span> |</span></div>
+            <div class="cl"><span class="ln">47</span><span class="g"></span><span class="c">            cd /srv/my-dotnet-api</span></div>
+            <div class="cl"><span class="ln">48</span><span class="g"></span><span class="c">            docker compose pull</span></div>
+            <div class="cl"><span class="ln">49</span><span class="g"></span><span class="c">            docker compose up -d --remove-orphans</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text" style="font-size:14.8px;"><strong>Chuỗi phụ thuộc:</strong> <code class="inline">build-and-test</code> → <code class="inline">push-docker</code> → <code class="inline">deploy</code> chạy tuần tự chặt chẽ.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <div class="body-text" style="font-size:14.8px;"><strong>SSH tự động:</strong> Runner dùng <code class="inline">appleboy/ssh-action</code> đăng nhập thẳng vào VPS thay cho bạn.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">3</span>
+            <div class="body-text" style="font-size:14.8px;"><strong>Cập nhật container:</strong> <code class="inline">pull</code> tải image mới, <code class="inline">up -d</code> chỉ thay thế container có bản mới.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10 ==================== -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Giao diện Actions &amp; Branch Protection</h1>
+          <p class="subtitle">Theo dõi pipeline trực quan và khóa chặt nhánh main</p>
+        </div>
+
+        <div class="web-win">
+          <div class="web-bar">
+            <div class="web-dots">
+              <span class="web-dot" style="background:#ef4444;"></span>
+              <span class="web-dot" style="background:#f59e0b;"></span>
+              <span class="web-dot" style="background:#10b981;"></span>
+            </div>
+            <span>github.com/kaitodeus/api/actions/runs/9821</span>
+          </div>
+          <div class="gh-head">
+            <span>① feat: add OrderController (#42)</span>
+            <div class="gh-tabs">
+              <span>Code</span>
+              <span>Pull requests</span>
+              <span class="gh-tab-active">Actions</span>
+            </div>
+          </div>
+          <div style="padding:14px;">
+            <div class="arch-row">
+              <div class="arch-node" style="background:var(--emerald-soft); border-color:var(--emerald-border);">
+                <span style="font-size:13px; font-weight:800; color:var(--emerald);">✓ build-and-test</span>
+                <span style="font-size:11.5px; color:var(--text-muted);">34s • 24 passed</span>
+              </div>
+              <span class="arch-arrow">→</span>
+              <div class="arch-node" style="background:var(--emerald-soft); border-color:var(--emerald-border);">
+                <span style="font-size:13px; font-weight:800; color:var(--emerald);">✓ push-docker</span>
+                <span style="font-size:11.5px; color:var(--text-muted);">41s • ghcr.io</span>
+              </div>
+              <span class="arch-arrow">→</span>
+              <div class="arch-node" style="background:var(--emerald-soft); border-color:var(--emerald-border);">
+                <span style="font-size:13px; font-weight:800; color:var(--emerald);">✓ deploy</span>
+                <span style="font-size:11.5px; color:var(--text-muted);">12s • VPS Live</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Cách đọc Log khi Pipeline báo Đỏ ❌</span>
+          </div>
+          <p class="body-text">
+            Bấm trực tiếp vào job bị dấu <strong>❌</strong> → mở step lỗi để xem chi tiết lỗi biên dịch CS1002 hoặc dòng Unit Test bị sai.
+          </p>
+        </div>
+
+        <div class="takeaway tk-violet">
+          <span>③ <strong>Mẹo Team Work:</strong> Bật <strong>Branch Protection Rule</strong> cho nhánh <code class="inline">main</code> → Tick <em>"Require status checks to pass"</em> để chặn nút Merge nếu CI chưa xanh!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11 ==================== -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi Kinh Điển Người Mới Hay Gặp</h1>
+          <p class="subtitle">Tránh ngay để không mất cả buổi tối debug file YAML</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Sai thụt lề YAML (Tab vs Space)</span>
+          </div>
+          <p class="body-text">
+            YAML cực kỳ nhạy cảm với khoảng trắng. Chỉ cần lỡ bấm <strong>Tab</strong> hoặc lệch 1 dấu cách ở <code class="inline">steps:</code> là workflow báo lỗi <em>"Invalid workflow file"</em> ngay khi push.
+          </p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② Quên actions/checkout@v4 ở Job mới</span>
+          </div>
+          <p class="body-text">
+            Mỗi <code class="inline">job</code> chạy trên một máy ảo riêng biệt. Nếu Job <code class="inline">push-docker</code> quên gọi <code class="inline">actions/checkout@v4</code>, Docker sẽ báo không tìm thấy <code class="inline">Dockerfile</code>!
+          </p>
+        </div>
+
+        <div class="panel tint-violet">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">③ Đẩy nhầm mật khẩu lên Git</span>
+          </div>
+          <p class="body-text">
+            Quên đưa <code class="inline">appsettings.Production.json</code> vào <code class="inline">.gitignore</code> hoặc ghi thẳng token vào YAML. Hãy luôn dùng <code class="inline">${{ secrets.* }}</code>!
+          </p>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>💡 <strong>Mẹo nhanh:</strong> Cài extension <strong>GitHub Actions</strong> trên VS Code để tự động gợi ý cú pháp và báo đỏ ngay khi gõ sai YAML!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12 ==================== -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng kết &amp; Nhá hàng Topic 38</h1>
+          <p class="subtitle">Từ dòng code đầu tiên đến hệ thống chạy thật trên Production</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">① Toàn cảnh Pipeline CI/CD Chuẩn .NET</span>
+          </div>
+          <div class="arch-row">
+            <div class="arch-node" style="background:var(--cobalt-soft); border-color:var(--cobalt-border);">
+              <span style="font-size:13px; font-weight:800; color:var(--cobalt);">Git Push</span>
+              <span style="font-size:11.5px; color:var(--text-muted);">main / PR</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:var(--emerald-soft); border-color:var(--emerald-border);">
+              <span style="font-size:13px; font-weight:800; color:var(--emerald);">Build &amp; Test</span>
+              <span style="font-size:11.5px; color:var(--text-muted);">+ NuGet Cache</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:var(--violet-soft); border-color:var(--violet-border);">
+              <span style="font-size:13px; font-weight:800; color:var(--violet);">Docker Push</span>
+              <span style="font-size:11.5px; color:var(--text-muted);">GHCR + SHA</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:var(--amber-soft); border-color:var(--amber-border);">
+              <span style="font-size:13px; font-weight:800; color:var(--amber);">Deploy</span>
+              <span style="font-size:11.5px; color:var(--text-muted);">SSH + Compose</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Nhá hàng Topic 38 — Mini Capstone Project</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title">1. Kết hợp toàn bộ lộ trình</div>
+              <div class="sub-desc">Clean Architecture, EF Core, JWT Auth, Unit Test &amp; Docker Compose trong 1 dự án thật.</div>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title">2. Từ Localhost lên Production</div>
+              <div class="sub-desc">Thiết kế Database → Code API → Đóng gói Container → Chạy CI/CD tự động hoàn chỉnh!</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Lưu lại bộ slide</strong> để gắn CI/CD ngay cho đồ án của bạn &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> để đón xem Topic 38 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>

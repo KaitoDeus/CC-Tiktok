@@ -1,0 +1,11 @@
+Topic 37 — CI/CD với GitHub Actions cho .NET 🚀⚙️
+
+Đừng build tay, copy file hay deploy bằng "niềm tin" nữa — chỉ cần 1 lệnh git push là cả dây chuyền Build, Test, đóng gói Docker và Deploy tự chạy từ A–Z! Vuốt từng ảnh để nắm trọn luồng CI/CD chuẩn .NET:
+• Slide 02–03: Vì sao cần CI/CD & giải phẫu file .github/workflows/ci-cd.yml
+• Slide 04–06: Trigger tự động, chạy dotnet test chặn code lỗi & bật NuGet Cache tăng tốc gấp 3 lần
+• Slide 07–09: Build & Push Docker Image, giấu mật khẩu bằng GitHub Secrets & tự động Deploy lên server
+• Slide 10–12: Đọc log trên GitHub Actions, 3 lỗi kinh điển hay gặp & nhá hàng Topic 38 (Mini Capstone Project)
+
+Lưu lại bộ slide để gắn ngay vào repo của bạn và Follow @kaitodeus nhé! 💻🔥
+
+#csharp #dotnet #dotnetcore #aspnetcore #githubactions #cicd #docker #devops #backend #laptrinh #vibecoding
