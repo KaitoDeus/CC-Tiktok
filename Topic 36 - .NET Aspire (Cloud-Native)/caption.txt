@@ -1,0 +1,11 @@
+Topic 36 — .NET Aspire (Cloud-Native): Chạy cả dàn Microservices chỉ với 1 nút bấm 🚀⚡
+
+Mỗi sáng đi làm lại phải mở 5 cửa sổ Terminal, bật Docker Compose rồi copy từng ConnectionString thủ công? Đã đến lúc để .NET Aspire làm thay bạn! Vuốt từng ảnh để nắm trọn bộ công cụ Cloud-Native chính chủ từ Microsoft:
+• Slide 02–04: Vì sao cần .NET Aspire & cấu trúc Solution chuẩn (AppHost + ServiceDefaults)
+• Slide 05–06: Viết hạ tầng bằng C# thay YAML & gọi Service qua tên logic (Service Discovery)
+• Slide 07–09: Bật OpenTelemetry + Health Check với 1 dòng code & soi toàn hệ thống trên Aspire Dashboard
+• Slide 10–12: Đưa lên Production (Docker/K8s), 3 lỗi hay gặp khi mới dùng & nhá hàng Topic 37 (CI/CD GitHub Actions)
+
+Lưu lại bộ slide để áp dụng ngay vào dự án và Follow @kaitodeus nhé! 💻
+
+#csharp #dotnet #dotnetcore #aspnetcore #dotnetaspire #cloudnative #microservices #backend #laptrinh #vibecoding

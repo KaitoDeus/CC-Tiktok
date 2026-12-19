@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 36: .NET Aspire (Cloud-Native) (9:16 Self-Study)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f7f8fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef0f4;
+      --bg-ink: #0f172a;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfe3eb;
+      --border-strong: #c7cdd9;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --orange: #c2410c;
+      --orange-soft: #fff7ed;
+      --orange-border: #fed7aa;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 52px 54px 116px 40px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 37px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 16.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.tint-orange { background: var(--orange-soft); border-color: var(--orange-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #1e293b;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.2px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-orange { background: var(--orange); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 16px;
+      color: var(--text-body);
+      line-height: 1.46;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 12.8px;
+      font-weight: 700;
+      padding: 4px 13px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .grid-3 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .sub-card.orange { background: var(--orange-soft); border-color: var(--orange-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14.3px;
+      color: var(--text-body);
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 34px;
+    }
+    .ide-tab-list { display: flex; align-items: stretch; }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 7px 13px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.emerald-top { border-top-color: #34d399; }
+    .ide-tab.violet-top { border-top-color: #a78bfa; }
+    .ide-tab.amber-top { border-top-color: #fbbf24; }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 11px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.6px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+    .ps-err { color: #fb7185; font-weight: 600; }
+
+    /* Aspire Dashboard Web UI Mockup */
+    .web-win {
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .web-bar {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--text-body);
+    }
+    .web-dots { display: flex; gap: 5px; }
+    .web-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .aspire-head {
+      background: #512bd4;
+      color: #ffffff;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .aspire-tabs {
+      display: flex;
+      gap: 10px;
+      font-size: 11.2px;
+      font-weight: 600;
+      opacity: 0.92;
+    }
+    .aspire-tab-active {
+      background: rgba(255,255,255,0.22);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    /* Solution Explorer Mockup */
+    .sol-tree {
+      background: #161821;
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.6px;
+    }
+    .sol-head {
+      background: #1e212d;
+      border-bottom: 1px solid #2b3040;
+      padding: 7px 14px;
+      font-size: 11.8px;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+    .sol-body {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      line-height: 1.42;
+    }
+    .sol-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sol-tag {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 13.4px;
+      line-height: 1.5;
+      padding: 11px 13px 11px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-emerald {
+      background: rgba(16, 185, 129, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-amber {
+      background: rgba(245, 158, 11, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-violet {
+      background: rgba(139, 92, 246, 0.16);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 22px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 7px;
+      color: #4b5563;
+      font-size: 11px;
+      user-select: none;
+    }
+    .g {
+      width: 24px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .num { color: #fca5a5; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+    .a-violet { background: #c4b5fd; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+    .num-dot {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-violet { background: var(--violet-soft); border: 1px solid var(--violet-border); color: #4c1d95; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #1e293b; color: #f8fafc; }
+
+    /* Semantic Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.8px;
+      line-height: 1.36;
+    }
+    thead th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    tbody th { font-weight: 700; color: var(--text-main); background: #fafbfc; }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child th, tr:last-child td { border-bottom: none; }
+
+    /* Pipeline / Architecture Flow Boxes */
+    .arch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .arch-node {
+      flex: 1;
+      border-radius: 11px;
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .arch-arrow {
+      font-weight: 800;
+      color: var(--text-muted);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Trace waterfall bars */
+    .trace-row {
+      display: grid;
+      grid-template-columns: 150px 1fr 56px;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      padding: 5px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .trace-row:last-child { border-bottom: none; }
+    .trace-track {
+      background: #f1f5f9;
+      height: 12px;
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+    .trace-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 6px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 52px 54px 116px 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 36 • 9:16</span>
+      <span>.NET Aspire (Cloud-Native Orchestration)</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- ==================== SLIDE 02 ==================== -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Mở 5 Terminal Mỗi Sáng Để Chạy Code?</h1>
+          <p class="subtitle">Khi dự án có nhiều service, việc khởi động ở máy cá nhân (local) nhanh chóng trở thành cơn ác mộng.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Cách Thủ Công: Rời Rạc &amp; Dễ Lỗi</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card crimson">
+              <div class="sub-title">1. Bật nhiều cửa sổ</div>
+              <div class="sub-desc">Gõ <code class="inline">docker compose up</code> cho SQL + Redis, rồi mở 3 terminal chạy API, Web, Worker.</div>
+            </div>
+            <div class="sub-card crimson">
+              <div class="sub-title">2. Copy-paste thủ công</div>
+              <div class="sub-desc">Tự nhớ port <code class="inline">5001</code>, <code class="inline">5002</code>, tự sửa <code class="inline">ConnectionStrings</code> trong từng file JSON.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Đổi Sang .NET Aspire</span></div>
+
+        <div class="panel tint-emerald">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">② Chỉ 1 Lệnh Duy Nhất (1-Click Run)</span>
+          </div>
+          <div class="arch-row">
+            <div class="arch-node" style="border-color:var(--emerald-border);">
+              <strong style="font-size:13.5px;">Bấm F5 / Run</strong>
+              <span style="font-size:12px;color:var(--text-muted);">Chạy AppHost</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="border-color:var(--emerald-border);">
+              <strong style="font-size:13.5px;">Tự kéo Container</strong>
+              <span style="font-size:12px;color:var(--text-muted);">SQL, Redis, RabbitMQ</span>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-node" style="background:#d1fae5;border-color:#6ee7b7;">
+              <strong style="font-size:13.5px;color:var(--emerald);">Tự nối &amp; Mở Log</strong>
+              <span style="font-size:12px;color:var(--emerald);">Sẵn sàng sau 5s</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Kết luận:</strong> .NET Aspire gom toàn bộ service, database và công cụ giám sát vào <strong>1 project điều phối bằng C#</strong> — không còn cảnh "chạy từng mảnh".</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 03 ==================== -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>.NET Aspire Là Gì? (3 Trụ Cột Chính)</h1>
+          <p class="subtitle">Không phải framework mới thay thế ASP.NET Core — đây là bộ công cụ chuẩn cho Cloud-Native trên .NET 8/9+.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Giải Quyết Đúng 3 Bài Toán Lớn</span>
+          </div>
+          <div class="grid-3">
+            <div class="sub-card cobalt">
+              <div class="sub-title" style="font-size:14.2px;">Orchestration</div>
+              <div class="sub-desc" style="font-size:13.2px;">Điều phối API, Web, Worker &amp; Docker chạy đồng bộ ở local.</div>
+            </div>
+            <div class="sub-card violet">
+              <div class="sub-title" style="font-size:14.2px;">Integrations</div>
+              <div class="sub-desc" style="font-size:13.2px;">Gói NuGet gắn sẵn Health Check &amp; Tracing cho DB/Cache.</div>
+            </div>
+            <div class="sub-card emerald">
+              <div class="sub-title" style="font-size:14.2px;">Observability</div>
+              <div class="sub-desc" style="font-size:13.2px;">Dashboard soi Logs, Metrics &amp; Traces trực quan ngay lập tức.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Kiến Trúc Tổng Thể Trong Solution</span></div>
+
+        <div class="panel tint-violet">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">② 3 Mảnh Ghép Của Một Hệ Thống Aspire</span>
+          </div>
+          <div class="explain-list">
+            <div class="explain-row">
+              <span class="num-dot nd-cobalt">1</span>
+              <div class="body-text" style="font-size:14.8px;"><strong>AppHost:</strong> "Nhạc trưởng" viết bằng C#, khai báo service nào chạy trước, service nào nối vào DB nào.</div>
+            </div>
+            <div class="explain-row">
+              <span class="num-dot nd-violet">2</span>
+              <div class="body-text" style="font-size:14.8px;"><strong>ServiceDefaults:</strong> Project dùng chung chứa cấu hình OpenTelemetry, Health Check, Polly Retry.</div>
+            </div>
+            <div class="explain-row">
+              <span class="num-dot nd-emerald">3</span>
+              <div class="body-text" style="font-size:14.8px;"><strong>Your Services:</strong> Các project nghiệp vụ quen thuộc của bạn (<code class="inline">ApiService</code>, <code class="inline">Web</code>, <code class="inline">Worker</code>).</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Ghi nhớ:</strong> Aspire <strong>không thay thế Docker hay Kubernetes</strong> ở Production — nó giúp bạn dev ở local mượt như trên Cloud!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 04 ==================== -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Cấu Trúc Solution Chuẩn .NET Aspire</h1>
+          <p class="subtitle">Chỉ cần 1 lệnh CLI (hoặc tick chọn trong Visual Studio / Rider) là có ngay bộ khung hoàn chỉnh.</p>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span><span class="step-pill sp-cobalt" style="padding:2px 9px;font-size:11px;margin-right:6px;">①</span>PowerShell — Tạo Solution Aspire Mới</span>
+            <span>.NET 9 SDK</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">PS D:\Projects&gt;</span> <span class="ps-cmd">dotnet new aspire-starter -n OrderSystem</span>
+<span class="ps-ok">The template ".NET Aspire Starter App" was created successfully.</span></div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Mở Lên Trong Visual Studio / Rider</span></div>
+
+        <div class="sol-tree">
+          <div class="sol-head">
+            <span>Solution Explorer — OrderSystem.sln</span>
+            <span style="color:#38bdf8;">4 Projects</span>
+          </div>
+          <div class="sol-body">
+            <div class="sol-row">
+              <span>📦 <strong>Solution 'OrderSystem'</strong></span>
+              <span class="sol-tag" style="background:#1e293b;color:#94a3b8;">.NET 9</span>
+            </div>
+            <div class="sol-row" style="padding-left:16px;background:rgba(59,130,246,0.12);border-radius:6px;padding-top:3px;padding-bottom:3px;">
+              <span>🎯 <strong style="color:#60a5fa;">OrderSystem.AppHost</strong></span>
+              <span class="sol-tag" style="background:#2563eb;color:#ffffff;">Startup Project</span>
+            </div>
+            <div class="sol-row" style="padding-left:16px;">
+              <span>🛡️ <strong style="color:#c4b5fd;">OrderSystem.ServiceDefaults</strong></span>
+              <span class="sol-tag" style="background:#3b0764;color:#d8b4fe;">Shared Config</span>
+            </div>
+            <div class="sol-row" style="padding-left:16px;">
+              <span>⚙️ OrderSystem.ApiService</span>
+              <span class="sol-tag" style="background:#064e3b;color:#6ee7b7;">Backend API</span>
+            </div>
+            <div class="sol-row" style="padding-left:16px;">
+              <span>🌐 OrderSystem.Web</span>
+              <span class="sol-tag" style="background:#1e293b;color:#cbd5e1;">Frontend</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② Dự Án Cũ Có Nâng Cấp Lên Aspire Được Không?</span>
+          </div>
+          <p class="body-text" style="font-size:15px;">
+            <strong>Hoàn toàn được!</strong> Trong Visual Studio chỉ cần chuột phải vào API project → <em>Add → .NET Aspire Orchestrator Support</em> là tự sinh ra <code class="inline">AppHost</code> &amp; <code class="inline">ServiceDefaults</code>.
+          </p>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Quy tắc vàng:</strong> Luôn đặt <code class="inline">OrderSystem.AppHost</code> làm <strong>Startup Project</strong> khi bấm Run/F5!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 05 ==================== -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>AppHost: Viết Hạ Tầng Bằng C# Thuần</h1>
+          <p class="subtitle">Tạm biệt file YAML dài hàng trăm dòng dễ sai thụt lề — toàn bộ hệ thống được định nghĩa bằng code C#.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Program.cs <span style="color:#60a5fa;">(AppHost)</span></div>
+            </div>
+            <span class="ide-lang">C# • Orchestrator</span>
+          </div>
+          <div class="code-rows" style="font-size:12.6px;line-height:1.45;">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">var</span> builder = <span class="ty">DistributedApplication</span>.<span class="fn">CreateBuilder</span>(args);</span></div>
+            <div class="cl hl-emerald"><span class="ln">2</span><span class="g"><span class="anno a-emerald">1</span></span><span class="c"><span class="kw">var</span> cache = builder.<span class="fn">AddRedis</span>(<span class="str">"cache"</span>);</span></div>
+            <div class="cl hl-emerald"><span class="ln">3</span><span class="g"></span><span class="c"><span class="kw">var</span> db = builder.<span class="fn">AddSqlServer</span>(<span class="str">"sql"</span>).<span class="fn">AddDatabase</span>(<span class="str">"appdb"</span>);</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c"><span class="kw">var</span> api = builder.<span class="fn">AddProject</span>&lt;<span class="ty">Projects.OrderApi</span>&gt;(<span class="str">"order-api"</span>)</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"></span><span class="c">    .<span class="fn">WithReference</span>(db).<span class="fn">WithReference</span>(cache)</span></div>
+            <div class="cl hl"><span class="ln">6</span><span class="g"></span><span class="c">    .<span class="fn">WaitFor</span>(db);</span></div>
+            <div class="cl hl-violet"><span class="ln">7</span><span class="g"><span class="anno a-violet">3</span></span><span class="c">builder.<span class="fn">AddProject</span>&lt;<span class="ty">Projects.WebFrontend</span>&gt;(<span class="str">"web"</span>)</span></div>
+            <div class="cl hl-violet"><span class="ln">8</span><span class="g"></span><span class="c">    .<span class="fn">WithExternalHttpEndpoints</span>()</span></div>
+            <div class="cl hl-violet"><span class="ln">9</span><span class="g"></span><span class="c">    .<span class="fn">WithReference</span>(api).<span class="fn">WaitFor</span>(api);</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">builder.<span class="fn">Build</span>().<span class="fn">Run</span>();</span></div>
+          </div>
+          <div class="ide-status">
+            <span>OrderSystem.AppHost</span>
+            <span>IntelliSense Ready ✓</span>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">1</span>
+            <div class="body-text" style="font-size:14.5px;"><strong>Tự kéo Docker container:</strong> Khai báo Redis &amp; SQL Server, Aspire tự tải image và chạy ngầm khi bấm F5.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">2</span>
+            <div class="body-text" style="font-size:14.5px;"><strong><code class="inline">WithReference</code> + <code class="inline">WaitFor</code>:</strong> Tự tiêm <code class="inline">ConnectionString</code> vào API và đợi DB khỏe hẳn mới bật API.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-violet">3</span>
+            <div class="body-text" style="font-size:14.5px;"><strong><code class="inline">WithExternalHttpEndpoints()</code>:</strong> Mở cổng public cho Frontend truy cập từ trình duyệt.</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>💡 <strong>Điểm ăn tiền:</strong> Sai tên project hay thiếu tham chiếu? Trình biên dịch C# báo lỗi đỏ ngay lập tức!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 06 ==================== -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Service Discovery: Quên Chuyện Hardcode Port</h1>
+          <p class="subtitle">Không còn cảnh phải nhớ <code class="inline">https://localhost:7124</code> rồi sửa lại khi đưa lên Docker hay Server thật.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Cách Cũ: Hardcode URL Trong appsettings.json</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            <code class="inline">"OrderApiUrl": "https://localhost:7124"</code> → Đổi máy, đổi port hoặc chạy trong container là <strong>lỗi 404 / Connection Refused</strong> ngay.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Gọi Bằng Tên Logic Với Aspire</span></div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">Program.cs <span style="color:#34d399;">(WebFrontend)</span></div>
+            </div>
+            <span class="ide-lang">C# • HttpClient</span>
+          </div>
+          <div class="code-rows" style="font-size:12.8px;">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="cm">// Tên "order-api" khớp với AppHost ở Slide 05</span></span></div>
+            <div class="cl hl-emerald"><span class="ln">2</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">builder.Services.<span class="fn">AddHttpClient</span>&lt;<span class="ty">OrderClient</span>&gt;(client =&gt;</span></div>
+            <div class="cl hl-emerald"><span class="ln">3</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl hl-emerald"><span class="ln">4</span><span class="g"></span><span class="c">    client.BaseAddress = <span class="kw">new</span>(<span class="str">"https+http://order-api"</span>);</span></div>
+            <div class="cl hl-emerald"><span class="ln">5</span><span class="g"></span><span class="c">});</span></div>
+          </div>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Cơ Chế Tự Động Phân Giải</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            Nhờ <code class="inline">.WithReference(api)</code> ở <code class="inline">AppHost</code>, Aspire tự động biến <code class="inline" style="white-space:nowrap;">https+http://order-api</code> thành IP/Port thật (ưu tiên HTTPS, fallback HTTP nếu cần) ở mọi môi trường.
+          </p>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Kết quả:</strong> Đổi port hay deploy lên Kubernetes cũng <strong>không cần sửa 1 dòng config URL</strong> nào!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 07 ==================== -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>ServiceDefaults: 1 Dòng Bật Chuẩn Production</h1>
+          <p class="subtitle">Thay vì copy-paste hàng trăm dòng cấu hình Health Check, Retry, Telemetry cho từng API, chỉ cần gọi đúng 1 hàm.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab violet-top"><span class="step-pill sp-violet" style="padding:1px 8px;font-size:10.5px;">①</span>Program.cs <span style="color:#c4b5fd;">(Mọi API / Worker)</span></div>
+            </div>
+            <span class="ide-lang">C# • .NET 9</span>
+          </div>
+          <div class="code-rows" style="font-size:12.8px;">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">var</span> builder = <span class="ty">WebApplication</span>.<span class="fn">CreateBuilder</span>(args);</span></div>
+            <div class="cl hl-violet"><span class="ln">2</span><span class="g"><span class="anno a-violet">1</span></span><span class="c">builder.<span class="fn">AddServiceDefaults</span>();</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c"><span class="cm">// ... Đăng ký Controllers / Minimal APIs</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c"><span class="kw">var</span> app = builder.<span class="fn">Build</span>();</span></div>
+            <div class="cl hl-emerald"><span class="ln">5</span><span class="g"><span class="anno a-emerald">1</span></span><span class="c">app.<span class="fn">MapDefaultEndpoints</span>(); <span class="cm">// Mở /health &amp; /alive</span></span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">app.<span class="fn">Run</span>();</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ ② Bên Trong AddServiceDefaults() Có Gì?</span></div>
+
+        <div class="grid-2">
+          <div class="sub-card cobalt">
+            <div class="sub-title">📊 OpenTelemetry</div>
+            <div class="sub-desc">Tự xuất Logs, Metrics &amp; Distributed Traces xuyên suốt các service.</div>
+          </div>
+          <div class="sub-card emerald">
+            <div class="sub-title">💓 Health Checks</div>
+            <div class="sub-desc">Tạo sẵn <code class="inline">/health</code> &amp; <code class="inline">/alive</code> để Docker/K8s kiểm tra sức khỏe app.</div>
+          </div>
+          <div class="sub-card amber">
+            <div class="sub-title">🛡️ Resilience (Polly)</div>
+            <div class="sub-desc">Tự động Retry, Timeout &amp; Circuit Breaker cho mọi <code class="inline">HttpClient</code>.</div>
+          </div>
+          <div class="sub-card violet">
+            <div class="sub-title">🧭 Service Discovery</div>
+            <div class="sub-desc">Cho phép các service tìm thấy nhau qua tên logic.</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-violet">
+          <span>③ <strong>Lợi ích:</strong> Mọi microservice trong công ty đều tuân thủ <strong>1 bộ chuẩn kỹ thuật đồng nhất</strong>!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 08 ==================== -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Aspire Dashboard: &ldquo;Kính Hiển Vi&rdquo; Hệ Thống</h1>
+          <p class="subtitle">Bấm F5 là tự mở giao diện Web giám sát toàn bộ service — không cần cài Grafana hay Jaeger ở local.</p>
+        </div>
+
+        <div class="web-win">
+          <div class="web-bar">
+            <div class="web-dots">
+              <span class="web-dot" style="background:#ef4444;"></span>
+              <span class="web-dot" style="background:#f59e0b;"></span>
+              <span class="web-dot" style="background:#10b981;"></span>
+            </div>
+            <span>https://localhost:17045/traces</span>
+            <span style="color:var(--emerald);font-weight:700;">● Live</span>
+          </div>
+          <div class="aspire-head">
+            <span>① ⚡ .NET Aspire Dashboard</span>
+            <div class="aspire-tabs">
+              <span>Resources</span>
+              <span>Console</span>
+              <span>Structured</span>
+              <span class="aspire-tab-active">Traces</span>
+            </div>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:#ffffff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;color:var(--text-main);">
+              <span>Trace: POST /checkout (Tổng thời gian: 142ms)</span>
+              <span style="background:var(--emerald-soft);color:var(--emerald);padding:2px 8px;border-radius:999px;font-size:11px;">200 OK</span>
+            </div>
+            <div class="trace-row">
+              <span>🌐 web-frontend</span>
+              <div class="trace-track"><div class="trace-bar" style="left:0%;width:100%;background:#6366f1;"></div></div>
+              <span style="text-align:right;font-weight:700;">142 ms</span>
+            </div>
+            <div class="trace-row">
+              <span>⚙️ order-api</span>
+              <div class="trace-track"><div class="trace-bar" style="left:12%;width:78%;background:#2563eb;"></div></div>
+              <span style="text-align:right;font-weight:700;">110 ms</span>
+            </div>
+            <div class="trace-row">
+              <span>🗄️ sql / appdb</span>
+              <div class="trace-track"><div class="trace-bar" style="left:22%;width:52%;background:#d97706;"></div></div>
+              <span style="text-align:right;font-weight:700;color:var(--amber);">74 ms</span>
+            </div>
+            <div class="trace-row">
+              <span>⚡ redis / cache</span>
+              <div class="trace-track"><div class="trace-bar" style="left:78%;width:10%;background:#059669;"></div></div>
+              <span style="text-align:right;font-weight:700;color:var(--emerald);">12 ms</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② 4 Góc Nhìn Quan Trọng Nhất</span>
+          </div>
+          <p class="body-text" style="font-size:14.6px;">
+            <strong>1. Resources:</strong> Xem trạng thái Running, link Swagger &amp; biến môi trường.<br>
+            <strong>2. Console Logs:</strong> Theo dõi log thô theo thời gian thực của từng app.<br>
+            <strong>3. Structured Logs:</strong> Lọc log có cấu trúc theo mức độ Error/Warning.<br>
+            <strong>4. Distributed Traces:</strong> Nhìn xuyên qua từng bước gọi API → SQL → Redis.
+          </p>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Kết luận:</strong> Thấy ngay câu query SQL nào chậm hay API nào lỗi chỉ trong <strong>3 giây</strong>!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 09 ==================== -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Integrations (Aspire.*): Kết Nối DB Siêu Gọn</h1>
+          <p class="subtitle">Hệ sinh thái NuGet <code class="inline">Aspire.*</code> giúp kết nối SQL Server, PostgreSQL, Redis, RabbitMQ chỉ với 1 dòng code.</p>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Bước 1: Cài Gói Integration Vào API Project</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            Ví dụ dùng Redis Cache hoặc SQL Server EF Core:<br>
+            <code class="inline">dotnet add package Aspire.StackExchange.Redis</code><br>
+            <code class="inline">dotnet add package Aspire.Microsoft.EntityFrameworkCore.SqlServer</code>
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Bước 2: Đăng Ký Trong Program.cs</span></div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Program.cs <span style="color:#60a5fa;">(OrderApi)</span></div>
+            </div>
+            <span class="ide-lang">C# • Integrations</span>
+          </div>
+          <div class="code-rows" style="font-size:12.8px;">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="cm">// Tự đọc ConnectionString "cache" &amp; "appdb" từ AppHost</span></span></div>
+            <div class="cl hl-emerald"><span class="ln">2</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">builder.<span class="fn">AddRedisClient</span>(<span class="str">"cache"</span>);</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">builder.<span class="fn">AddSqlServerDbContext</span>&lt;<span class="ty">AppDbContext</span>&gt;(<span class="str">"appdb"</span>);</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">② Tích Hợp Sẵn Những Gì Bên Dưới?</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            ✓ Tự inject <code class="inline">IConnectionMultiplexer</code> &amp; <code class="inline">AppDbContext</code> vào DI Container.<br>
+            ✓ Tự bật <strong>Health Check</strong> cho SQL &amp; Redis ở endpoint <code class="inline">/health</code>.<br>
+            ✓ Tự ghi lại <strong>Telemetry / Traces</strong> mọi câu lệnh SQL &amp; Redis lên Dashboard.
+          </p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Gọn hơn hẳn:</strong> Không còn phải tự viết boilerplate <code class="inline">AddDbContext</code> + <code class="inline">Polly</code> + <code class="inline">HealthCheck</code> rời rạc!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10 ==================== -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Từ Local Lên Production: Deploy Ra Sao?</h1>
+          <p class="subtitle">Rất nhiều bạn hiểu lầm rằng dùng .NET Aspire là bị khóa chặt vào máy local hoặc bắt buộc dùng Azure.</p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">① Đính Chính: Aspire Không Thay Thế Docker / K8s</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            <code class="inline">AppHost</code> chỉ đóng vai trò <strong>bản thiết kế hệ thống</strong>. Khi đưa lên Server thật, Aspire xuất ra file mô tả chuẩn (<code class="inline">aspire-manifest.json</code>) để các công cụ deploy đọc.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ ② 2 Hướng Deploy Phổ Biến Nhất</span></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:28%;">Hướng đi</th>
+                <th class="hi" style="width:36%;">Công cụ / Lệnh</th>
+                <th style="width:36%;">Môi trường đích</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Lên Azure Cloud</th>
+                <td class="hi"><code class="inline">azd up</code><br><span style="font-weight:400;font-size:12.5px;">(Azure Developer CLI)</span></td>
+                <td>Azure Container Apps (tự tạo hạ tầng + deploy)</td>
+              </tr>
+              <tr>
+                <th>Docker / K8s tự host</th>
+                <td class="hi"><code class="inline">aspirate generate</code><br><span style="font-weight:400;font-size:12.5px;">(Aspir8 CLI)</span></td>
+                <td>Sinh sẵn <code class="inline">docker-compose.yml</code> hoặc Kubernetes YAML</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Kết luận:</strong> Dev ở máy cực sướng với C#, khi lên Production vẫn ra <strong>Docker Container / Kubernetes</strong> chuẩn công nghiệp!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11 ==================== -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi Kinh Điển Người Mới Hay Gặp</h1>
+          <p class="subtitle">Tránh ngay 3 cái bẫy này để không mất cả buổi tối debug khi mới làm quen với .NET Aspire.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Quên Bật Docker Desktop</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            Nếu <code class="inline">AppHost</code> có gọi <code class="inline">AddSqlServer</code> / <code class="inline">AddRedis</code> / <code class="inline">AddRabbitMQ</code>, Docker Desktop (hoặc Podman) <strong>bắt buộc phải đang chạy</strong> trước khi bấm F5.
+          </p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② Bấm Run Nhầm Project OrderApi</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            Chạy trực tiếp <code class="inline">OrderApi</code> sẽ <strong>thiếu ConnectionString</strong> (do <code class="inline">AppHost</code> chưa tiêm vào) và không có Dashboard. Luôn kiểm tra Startup Project là <code class="inline">AppHost</code>!
+          </p>
+        </div>
+
+        <div class="panel tint-violet">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">③ Quên .WaitFor(db) Khi Khởi Động</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            API .NET khởi động mất 1 giây, còn SQL Server container mất 5–8 giây. Không có <code class="inline">.WaitFor(db)</code>, API sẽ văng lỗi kết nối ngay lúc mới chạy.
+          </p>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>💡 <strong>Mẹo nhanh:</strong> Mở Dashboard tab <strong>Resources</strong> — mọi lỗi thiếu Docker hay sai port đều hiện đỏ rõ ràng ở đó!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12 ==================== -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng Kết &amp; Nhá Hàng Topic 37</h1>
+          <p class="subtitle">Hệ thống Microservices đã chạy gọn trong 1 nút bấm — bước tiếp theo là tự động hóa quy trình Build &amp; Deploy!</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">① 4 Trụ Cột Của .NET Aspire Cần Nhớ</span>
+          </div>
+          <p class="body-text" style="font-size:15px;">
+            1. <strong>AppHost:</strong> Điều phối toàn bộ API, Worker, DB bằng C# thuần.<br>
+            2. <strong>Service Discovery:</strong> Gọi service qua tên logic (<code class="inline">https+http://order-api</code>).<br>
+            3. <strong>ServiceDefaults:</strong> 1 dòng bật Telemetry, Health Check, Polly.<br>
+            4. <strong>Aspire Dashboard:</strong> Soi Logs &amp; Distributed Traces theo thời gian thực.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Nhá Hàng Topic 37 (Automation)</span></div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② CI/CD Với GitHub Actions Cho .NET</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title">1. Auto Build &amp; Test</div>
+              <div class="sub-desc">Mỗi lần <code class="inline">git push</code>, tự động chạy <code class="inline">dotnet test</code> bắt bug sớm.</div>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title">2. Push Image &amp; Deploy</div>
+              <div class="sub-desc">Tự đóng gói Docker Image và đẩy thẳng lên Server production.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Lưu lại bộ slide</strong> để áp dụng cho dự án .NET &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> để đón xem Topic 37 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>
