@@ -1,0 +1,12 @@
+Hết cảnh "máy em vẫn chạy ngon mà lên server lại lỗi" với Docker cho .NET! 🐳
+
+Lướt nhanh 12 slides để đóng gói ASP.NET Core Web API + SQL Server chạy mượt mọi nơi:
+• Slide 02–03: Docker là gì & file .dockerignore giúp build siêu nhẹ
+• Slide 04–05: Viết Dockerfile Multi-stage Build chuẩn .NET (~220 MB)
+• Slide 06–07: Chạy container với Docker CLI & lý do cần Docker Compose
+• Slide 08–09: File docker-compose.yml kết nối Web API + SQL Server bằng 1 lệnh
+• Slide 10–12: Best practices, 3 lỗi kinh điển & nhá hàng Topic 34 (API Docs & Versioning)
+
+Lưu lại để tra cứu khi deploy & Follow @kaitodeus để học tiếp Phase 7 nhé! 🚀
+
+#csharp #dotnet #aspnetcore #docker #dockercompose #sqlserver #backend #devops #programming #kaitodeus

@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 33: Docker &amp; Docker Compose Cho .NET (9:16 Self-Study)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f7f8fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef0f4;
+      --bg-ink: #0f172a;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfe3eb;
+      --border-strong: #c7cdd9;
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 58px 60px 156px 42px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 35px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 16.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #1e293b;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.2px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 15.8px;
+      color: var(--text-body);
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 12.8px;
+      font-weight: 700;
+      padding: 4px 13px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14.2px;
+      color: var(--text-body);
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 34px;
+    }
+    .ide-tab-list { display: flex; align-items: stretch; }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 7px 13px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.emerald-top { border-top-color: #34d399; }
+    .ide-tab.violet-top { border-top-color: #a78bfa; }
+    .ide-tab.amber-top { border-top-color: #fbbf24; }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+
+    /* VS Code Explorer Tree */
+    .tree-body {
+      padding: 12px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.8px;
+      line-height: 1.65;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .tree-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+    .tree-row.hi { background: rgba(59, 130, 246, 0.16); color: #93c5fd; font-weight: 600; }
+    .tree-row.dim { color: #64748b; text-decoration: line-through; }
+    .tree-badge {
+      font-size: 10.8px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .tb-blue { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+    .tb-red { background: rgba(244, 63, 94, 0.2); color: #fda4af; text-decoration: none; display: inline-block; }
+    .tb-green { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; }
+
+    /* Terminal Prompt Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 11px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.1px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+    .ps-err { color: #fb7185; font-weight: 600; }
+
+    /* Swagger / Browser Mockup */
+    .swagger-win {
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .swagger-bar {
+      background: #1b1f2a;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #f8fafc;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+    }
+    .swagger-row {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #eff6ff;
+      border-bottom: 1px solid var(--cobalt-border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+    }
+    .http-get {
+      background: #2563eb;
+      color: #fff;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 5px;
+      font-size: 11.5px;
+    }
+    .http-200 {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+    }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12.3px;
+      line-height: 1.48;
+      padding: 10px 13px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.14);
+      border-radius: 4px;
+    }
+    .cl.hl-emerald {
+      background: rgba(16, 185, 129, 0.14);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 22px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 7px;
+      color: #4b5563;
+      font-size: 10.6px;
+      user-select: none;
+    }
+    .g {
+      width: 24px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+    .a-violet { background: #c4b5fd; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+    .num-dot {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14.8px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-violet { background: var(--violet-soft); border: 1px solid var(--violet-border); color: #4c1d95; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #1e293b; color: #f8fafc; }
+
+    /* Semantic Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.8px;
+      line-height: 1.36;
+    }
+    thead th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    tbody th { font-weight: 700; color: var(--text-main); background: #fafbfc; }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child th, tr:last-child td { border-bottom: none; }
+
+    /* Pipeline Step Stack */
+    .pipe-stack { display: flex; flex-direction: column; gap: 7px; }
+    .pipe-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 13px;
+    }
+    .pipe-left { display: flex; align-items: center; gap: 9px; }
+    .pipe-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 58px 60px 156px 42px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 33 • 9:16</span>
+      <span>Docker &amp; Docker Compose Cho .NET</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- ==================== SLIDE 02 ==================== -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Hết Cảnh &ldquo;Máy Em Vẫn Chạy!&rdquo;</h1>
+          <p class="subtitle">Docker đóng gói cả code lẫn .NET Runtime thành một hộp độc lập, chạy giống hệt nhau ở mọi nơi.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Nỗi Đau Kinh Điển Khi Deploy</span>
+          </div>
+          <p class="body-text">
+            • <strong>Máy Dev:</strong> Cài sẵn .NET 9 SDK + SQL Server 2022 → chạy mượt.<br>
+            • <strong>Máy đồng đội / Server:</strong> Thiếu SDK, sai phiên bản hoặc xung đột cổng → <em>"Ủa sao ở đây báo lỗi?"</em>
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Docker Giải Quyết Bằng 2 Khái Niệm</span></div>
+
+        <div class="grid-2">
+          <div class="sub-card cobalt">
+            <div class="sub-title">1. Docker Image</div>
+            <div class="sub-desc">
+              Là <strong>bản thiết kế tĩnh</strong> (giống <em>Class</em> trong C#): chứa code đã build + .NET Runtime + cấu hình.
+            </div>
+          </div>
+          <div class="sub-card emerald">
+            <div class="sub-title">2. Docker Container</div>
+            <div class="sub-desc">
+              Là <strong>tiến trình đang chạy</strong> (giống <em>Object</em> tạo từ Class): cô lập, nhẹ, bật tắt trong vài giây.
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-ink">② Luồng Đóng Gói Chuẩn</span>
+          </div>
+          <div class="pipe-stack">
+            <div class="pipe-item">
+              <div class="pipe-left">
+                <span class="pipe-badge" style="background:var(--cobalt-soft);color:var(--cobalt);">Dockerfile</span>
+                <span class="body-text" style="font-size:14.2px;">Kịch bản hướng dẫn cách đóng gói</span>
+              </div>
+              <span class="body-text" style="font-size:13px;color:var(--text-muted);">→ Build</span>
+            </div>
+            <div class="pipe-item">
+              <div class="pipe-left">
+                <span class="pipe-badge" style="background:var(--violet-soft);color:var(--violet);">Image</span>
+                <span class="body-text" style="font-size:14.2px;">Gói đóng băng bất biến (~220 MB)</span>
+              </div>
+              <span class="body-text" style="font-size:13px;color:var(--text-muted);">→ Run</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>③ <strong>Tóm lại:</strong> Có Docker, bạn chỉ cần build 1 lần và chạy mượt trên Windows, macOS lẫn Linux Server.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 03 ==================== -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Cấu Trúc Project &amp; <code class="inline">.dockerignore</code></h1>
+          <p class="subtitle">Đừng để Docker copy hàng trăm MB file rác vào quá trình build.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">EXPLORER: MYAPI</div>
+              <div class="ide-tab muted">.dockerignore</div>
+            </div>
+            <span class="ide-lang">VS Code</span>
+          </div>
+          <div class="tree-body">
+            <div class="tree-row dim"><span>📁 bin/</span><span class="tree-badge tb-red">Bỏ qua</span></div>
+            <div class="tree-row dim"><span>📁 obj/</span><span class="tree-badge tb-red">Bỏ qua</span></div>
+            <div class="tree-row dim"><span>📁 .git/</span><span class="tree-badge tb-red">Bỏ qua</span></div>
+            <div class="tree-row"><span>📄 MyApi.csproj</span><span class="tree-badge tb-green">Cần thiết</span></div>
+            <div class="tree-row"><span>📄 Program.cs</span><span class="tree-badge tb-green">Cần thiết</span></div>
+            <div class="tree-row hi"><span>🐳 Dockerfile</span><span class="tree-badge tb-blue">① Đóng gói API</span></div>
+            <div class="tree-row hi"><span>🐳 .dockerignore</span><span class="tree-badge tb-blue">② Lọc rác</span></div>
+            <div class="tree-row hi"><span>🧩 docker-compose.yml</span><span class="tree-badge tb-blue">③ Chạy API + DB</span></div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Nội Dung File .dockerignore Chuẩn</span></div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">.dockerignore</div>
+            </div>
+            <span class="ide-lang">Ignore</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"><span class="anno a-emerald">①</span></span><span class="c"><span class="kw">bin/</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"><span class="anno a-emerald">①</span></span><span class="c"><span class="kw">obj/</span></span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"><span class="anno a-cobalt">②</span></span><span class="c"><span class="str">.git/</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"><span class="anno a-cobalt">②</span></span><span class="c"><span class="str">.vs/</span></span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"><span class="anno a-amber">③</span></span><span class="c"><span class="err">*.user</span>  <span class="cm"># Không copy file cá nhân &amp; .env</span></span></div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Lợi ích:</strong> Giảm dung lượng Build Context từ hàng trăm MB xuống vài KB → <code class="inline">docker build</code> nhanh gấp 5–10 lần!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 04 ==================== -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tư Duy Multi-Stage Build</h1>
+          <p class="subtitle">Build bằng SDK đầy đủ, nhưng chỉ đóng gói Runtime siêu nhẹ để chạy Production.</p>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Tách 2 Giai Đoạn Trong 1 Dockerfile</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card amber">
+              <div class="sub-title">Stage 1: Build (<code class="inline">sdk:9.0</code>)</div>
+              <div class="sub-desc">Chứa compiler &amp; NuGet CLI để <code class="inline">restore</code> + <code class="inline">publish</code> ra file <code class="inline">.dll</code>.</div>
+            </div>
+            <div class="sub-card emerald">
+              <div class="sub-title">Stage 2: Run (<code class="inline">aspnet:9.0</code>)</div>
+              <div class="sub-desc">Chỉ copy đúng thư mục <code class="inline">/app/publish</code> sang để chạy API, bỏ hết SDK nặng.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ So Sánh Single-Stage vs Multi-Stage</span></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tiêu chí</th>
+                <th>Single-Stage (<code class="inline">sdk</code>)</th>
+                <th class="hi">Multi-Stage (<code class="inline">aspnet</code>)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Dung lượng Image</th>
+                <td>~850 MB (rất nặng)</td>
+                <td class="hi">~220 MB (nhẹ hơn ~4x)</td>
+              </tr>
+              <tr>
+                <th>Chứa mã nguồn C#?</th>
+                <td>Có (dễ lộ source)</td>
+                <td class="hi">Không (chỉ có DLL)</td>
+              </tr>
+              <tr>
+                <th>Bảo mật Production</th>
+                <td>Thấp (dư tool build)</td>
+                <td class="hi">Cao (tối giản bề mặt)</td>
+              </tr>
+              <tr>
+                <th>Tốc độ Push / Pull</th>
+                <td>Chậm</td>
+                <td class="hi">Nhanh, tiết kiệm băng thông</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Quy tắc vàng:</strong> Luôn dùng <strong>Multi-stage Build</strong> cho mọi dự án .NET — không bao giờ đem <code class="inline">dotnet/sdk</code> lên Production!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 05 ==================== -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Viết <code class="inline">Dockerfile</code> Chuẩn Cho .NET</h1>
+          <p class="subtitle">Sắp xếp đúng thứ tự lệnh để tận dụng Docker Layer Cache, rebuild cực nhanh.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">Dockerfile</div>
+            </div>
+            <span class="ide-lang">Multi-stage</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"><span class="anno a-amber">①</span></span><span class="c"><span class="kw">FROM</span> mcr.microsoft.com/dotnet/sdk:9.0 <span class="kw">AS</span> build</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c"><span class="kw">WORKDIR</span> /src</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-cobalt">②</span></span><span class="c"><span class="kw">COPY</span> *.csproj ./</span></div>
+            <div class="cl hl"><span class="ln">4</span><span class="g"><span class="anno a-cobalt">②</span></span><span class="c"><span class="kw">RUN</span> dotnet restore</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c"><span class="kw">COPY</span> . ./</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"><span class="kw">RUN</span> dotnet publish -c Release -o /app/publish</span></div>
+            <div class="cl hl-emerald"><span class="ln">7</span><span class="g"><span class="anno a-emerald">③</span></span><span class="c"><span class="kw">FROM</span> mcr.microsoft.com/dotnet/aspnet:9.0</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c"><span class="kw">WORKDIR</span> /app</span></div>
+            <div class="cl hl-emerald"><span class="ln">9</span><span class="g"><span class="anno a-emerald">③</span></span><span class="c"><span class="kw">COPY</span> --from=build /app/publish .</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c"><span class="kw">ENTRYPOINT</span> [<span class="str">"dotnet"</span>, <span class="str">"MyApi.dll"</span>]</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-amber">①</span>
+            <p class="body-text" style="font-size:14.6px;"><strong>Stage 1 (<code class="inline">AS build</code>):</strong> Dùng SDK để biên dịch code C#.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">②</span>
+            <p class="body-text" style="font-size:14.6px;"><strong>Mẹo Layer Cache:</strong> Copy <code class="inline">.csproj</code> và <code class="inline">restore</code> <em>trước</em> khi copy toàn bộ code → sửa C# không phải tải lại NuGet!</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">③</span>
+            <p class="body-text" style="font-size:14.6px;"><strong>Stage 2 (<code class="inline">aspnet</code>):</strong> Chỉ lấy thành phẩm <code class="inline">/app/publish</code> và chạy <code class="inline">MyApi.dll</code>.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <span>💡 <strong>Mẹo .NET 8/9:</strong> Image <code class="inline">aspnet</code> mặc định lắng nghe cổng <code class="inline">8080</code> (thay cho cổng <code class="inline">80</code> cũ).</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 06 ==================== -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Chạy Thử Container Với Docker CLI</h1>
+          <p class="subtitle">Chỉ 2 lệnh Build và Run để biến code .NET thành container đang chạy.</p>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>Windows PowerShell — d:\Projects\MyApi</span>
+            <span>Docker CLI</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">PS&gt;</span> <span class="ps-cmd">docker build -t myapi:v1 .</span>
+<span class="ps-dim">[+] Building 14.2s (10/10) FINISHED</span>
+<span class="ps-ok"> =&gt; naming to docker.io/library/myapi:v1</span>
+
+<span class="ps-prompt">PS&gt;</span> <span class="ps-cmd">docker run -d -p 8080:8080 --name api-demo myapi:v1</span>
+<span class="ps-ok">8f3a91c2e4b0... (Container started)</span>
+
+<span class="ps-prompt">PS&gt;</span> <span class="ps-cmd">docker ps</span>
+<span class="ps-dim">CONTAINER ID   IMAGE      STATUS         PORTS</span>
+<span class="ps-ok">8f3a91c2e4b0   myapi:v1   Up 8 seconds   0.0.0.0:8080-&gt;8080/tcp</span></div>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Giải Mã Nhanh Các Cờ Lệnh</span></div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">①</span>
+            <p class="body-text" style="font-size:14.8px;"><code class="inline">-t myapi:v1</code>: Đặt tên (tag) cho Image để dễ quản lý phiên bản.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">②</span>
+            <p class="body-text" style="font-size:14.8px;"><code class="inline">-d</code> (Detached): Cho container chạy ngầm, không chiếm cửa sổ terminal.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-violet">③</span>
+            <p class="body-text" style="font-size:14.8px;"><code class="inline">-p 8080:8080</code>: Nối cổng <strong>Máy thật : Container</strong> → truy cập <code class="inline">localhost:8080</code>.</p>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>✅ <strong>Kiểm tra:</strong> Gõ <code class="inline">docker ps</code> thấy trạng thái <code class="inline">Up</code> là API của bạn đã sống trong Docker!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 07 ==================== -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Có Database → Cần Docker Compose!</h1>
+          <p class="subtitle">Web API hiếm khi chạy một mình — còn SQL Server, Redis, Volume thì sao?</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Chạy Tay Từng Container Rất Cực</span>
+          </div>
+          <p class="body-text">
+            Nếu dùng <code class="inline">docker run</code> rời rạc cho API và SQL Server: bạn phải tự tạo <code class="inline">docker network</code>, gõ hàng loạt biến môi trường <code class="inline">-e</code>, nhớ thứ tự bật tắt mỗi lần test.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Giải Pháp: 1 File docker-compose.yml</span></div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Kiến Trúc Mạng Nội Bộ (Internal Network)</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title">Service: <code class="inline">api</code></div>
+              <div class="sub-desc">Build từ <code class="inline">Dockerfile</code>, mở cổng <code class="inline">8080</code> ra ngoài cho Client gọi.</div>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title">Service: <code class="inline">db</code></div>
+              <div class="sub-desc">Image SQL Server 2022, gắn <strong>Volume</strong> để không mất dữ liệu.</div>
+            </div>
+          </div>
+          <p class="body-text" style="font-size:14.5px;margin-top:2px;">
+            🔗 Hai container tự nhìn thấy nhau qua <strong>tên service</strong> (<code class="inline">api</code> gọi <code class="inline">db</code>), không cần biết IP!
+          </p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Tư duy Compose:</strong> Khai báo toàn bộ hệ thống vào 1 file YAML → bật/tắt cả cụm chỉ bằng <strong>1 lệnh duy nhất</strong>.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 08 ==================== -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>File <code class="inline">docker-compose.yml</code> Chuẩn</h1>
+          <p class="subtitle">Kết nối ASP.NET Core Web API với SQL Server 2022 trong vài dòng YAML.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab violet-top">docker-compose.yml</div>
+            </div>
+            <span class="ide-lang">YAML</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">services:</span></span></div>
+            <div class="cl hl"><span class="ln">2</span><span class="g"><span class="anno a-cobalt">①</span></span><span class="c">  <span class="ty">db:</span></span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    image: mcr.microsoft.com/mssql/server:2022-latest</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    environment:</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">      ACCEPT_EULA: <span class="str">"Y"</span></span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">      MSSQL_SA_PASSWORD: <span class="str">"${DB_PASS}"</span></span></div>
+            <div class="cl hl-emerald"><span class="ln">7</span><span class="g"><span class="anno a-emerald">②</span></span><span class="c">    volumes: [ <span class="str">"sqldata:/var/opt/mssql"</span> ]</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">  <span class="ty">api:</span></span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">    build: .</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">    ports: [ <span class="str">"8080:8080"</span> ]</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">    depends_on: [ db ]</span></div>
+            <div class="cl hl"><span class="ln">12</span><span class="g"><span class="anno a-amber">③</span></span><span class="c">    environment:</span></div>
+            <div class="cl hl"><span class="ln">13</span><span class="g"><span class="anno a-amber">③</span></span><span class="c">      ConnectionStrings__DefaultConnection: <span class="str">"Server=db,1433;..."</span></span></div>
+            <div class="cl"><span class="ln">14</span><span class="g"></span><span class="c"><span class="kw">volumes:</span> { <span class="ty">sqldata:</span> }</span></div>
+          </div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">①</span>
+            <p class="body-text" style="font-size:14.2px;">Tên service <code class="inline">db</code> chính là <strong>Hostname</strong> để container <code class="inline">api</code> kết nối tới.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">②</span>
+            <p class="body-text" style="font-size:14.2px;"><strong>Named Volume (<code class="inline">sqldata</code>):</strong> Xóa hay tạo lại container DB cũng không mất data.</p>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">③</span>
+            <p class="body-text" style="font-size:14.2px;">Dùng dấu gạch dưới kép <code class="inline">__</code> để ghi đè <code class="inline">appsettings.json</code> (nhớ dùng <code class="inline">Server=db,1433</code>).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 09 ==================== -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bật Cả Hệ Thống Với 1 Lệnh</h1>
+          <p class="subtitle">Khởi chạy đồng thời Web API và SQL Server, sẵn sàng gọi API ngay lập tức.</p>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>Windows PowerShell — docker compose</span>
+            <span>Compose v2</span>
+          </div>
+          <div class="term-body"><span class="ps-prompt">PS&gt;</span> <span class="ps-cmd">docker compose up -d --build</span>
+<span class="ps-ok">[+] Running 4/4</span>
+<span class="ps-ok"> ✔ Network myapi_default  Created</span>
+<span class="ps-ok"> ✔ Volume "myapi_sqldata" Created</span>
+<span class="ps-ok"> ✔ Container myapi-db-1   Started</span>
+<span class="ps-ok"> ✔ Container myapi-api-1  Started</span></div>
+        </div>
+
+        <div class="swagger-win">
+          <div class="swagger-bar">
+            <span>Swagger UI — http://localhost:8080/swagger</span>
+            <span style="color:#4ade80;">● Connected to db:1433</span>
+          </div>
+          <div class="swagger-row">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="http-get">GET</span>
+              <strong style="color:#0f172a;">/api/products</strong>
+            </div>
+            <span class="http-200">200 OK (SQL Server)</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Bộ 3 Lệnh Dùng Hằng Ngày</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            • <code class="inline">docker compose up -d --build</code> → Build lại &amp; chạy ngầm.<br>
+            • <code class="inline">docker compose logs -f api</code> → Xem log realtime của API.<br>
+            • <code class="inline">docker compose down</code> → Dừng &amp; xóa container (vẫn giữ Volume).
+          </p>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <span>③ <strong>Trải nghiệm thực tế:</strong> Đồng đội clone repo về chỉ cần đúng 1 lệnh <code class="inline">docker compose up -d</code> là chạy đủ cả API + DB!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10 ==================== -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Best Practices Chuẩn Production</h1>
+          <p class="subtitle">Áp dụng ngay để container của bạn an toàn, sạch sẽ và ổn định hơn.</p>
+        </div>
+
+        <div class="panel tint-cobalt" style="padding:16px 18px;gap:10px;">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① Chạy Bằng Non-Root User</span>
+          </div>
+          <p class="body-text" style="font-size:15px;">
+            Từ .NET 8+, thêm <code class="inline">USER app</code> trước <code class="inline">ENTRYPOINT</code> trong <code class="inline">Dockerfile</code> để hạn chế quyền nếu container bị tấn công.
+          </p>
+        </div>
+
+        <div class="panel tint-violet" style="padding:16px 18px;gap:10px;">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">② Tách Secret Ra File <code class="inline">.env</code></span>
+          </div>
+          <p class="body-text" style="font-size:15px;">
+            Không hardcode <code class="inline">MSSQL_SA_PASSWORD</code> vào <code class="inline">docker-compose.yml</code>. Đặt trong file <code class="inline">.env</code> (thêm vào <code class="inline">.gitignore</code>) rồi gọi <code class="inline">${DB_PASS}</code>.
+          </p>
+        </div>
+
+        <div class="panel tint-emerald" style="padding:16px 18px;gap:10px;">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">③ Thêm <code class="inline">healthcheck</code> Cho SQL Server</span>
+          </div>
+          <p class="body-text" style="font-size:15px;">
+            Kết hợp <code class="inline">condition: service_healthy</code> trong <code class="inline">depends_on</code> để API chỉ khởi động khi SQL Server đã mở cổng sẵn sàng.
+          </p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list"><div class="ide-tab emerald-top">docker-compose.yml (Snippet)</div></div>
+            <span class="ide-lang">Healthcheck</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="ty">api:</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">  depends_on:</span></div>
+            <div class="cl hl-emerald"><span class="ln">3</span><span class="g"><span class="anno a-emerald">③</span></span><span class="c">    db: { <span class="kw">condition:</span> <span class="str">service_healthy</span> }</span></div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>💡 <strong>Kết hợp Topic 32:</strong> Không bao giờ commit file <code class="inline">.env</code> hay <code class="inline">appsettings.Production.json</code> chứa mật khẩu lên Git!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11 ==================== -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi Kinh Điển Người Mới Hay Gặp</h1>
+          <p class="subtitle">Tránh ngay 3 cái bẫy này để không mất cả buổi tối debug Docker.</p>
+        </div>
+
+        <div class="panel tint-crimson" style="padding:15px 17px;gap:8px;">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① Ghi Server=localhost Trong API Container</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            <strong>❌ Lỗi:</strong> <em>"Connection refused"</em> vì trong container API, <code class="inline">localhost</code> là chính nó.<br>
+            <strong>✅ Sửa:</strong> Đổi thành tên service trong Compose → <code class="inline">Server=db,1433</code>.
+          </p>
+        </div>
+
+        <div class="panel tint-amber" style="padding:15px 17px;gap:8px;">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② Quên Khai Báo Volumes Cho Database</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            <strong>❌ Lỗi:</strong> Chạy <code class="inline">docker compose down</code> xong bật lại thấy mất sạch dữ liệu.<br>
+            <strong>✅ Sửa:</strong> Mount volume <code class="inline">sqldata:/var/opt/mssql</code> để giữ data vĩnh viễn.
+          </p>
+        </div>
+
+        <div class="panel tint-violet" style="padding:15px 17px;gap:8px;">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">③ API Crash Lúc Khởi Động Dù Có depends_on</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            <strong>❌ Lỗi:</strong> <code class="inline">depends_on</code> chỉ chờ container DB <em>start</em>, chưa chờ SQL Server boot xong.<br>
+            <strong>✅ Sửa:</strong> Thêm <code class="inline">healthcheck</code> + <code class="inline">restart: on-failure</code>.
+          </p>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head"><span>Debug Nhanh Khi Container Tự Tắt</span><span>Docker CLI</span></div>
+          <div class="term-body"><span class="ps-prompt">PS&gt;</span> <span class="ps-cmd">docker compose logs -f api</span>
+<span class="ps-err">Unhandled exception: SqlException (0x80131904)...</span></div>
+        </div>
+
+        <div class="takeaway tk-crimson">
+          <span>⚠️ <strong>Nhớ kỹ:</strong> Luôn đọc log bằng <code class="inline">docker compose logs</code> thay vì đoán mò!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12 ==================== -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng Kết &amp; Bước Tiếp Theo</h1>
+          <p class="subtitle">Bạn đã sẵn sàng đưa ứng dụng .NET thoát khỏi localhost!</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">① Checklist 4 Bước Dockerize .NET</span>
+          </div>
+          <p class="body-text" style="font-size:14.8px;">
+            1. Tạo <code class="inline">.dockerignore</code> loại bỏ <code class="inline">bin/</code>, <code class="inline">obj/</code>, <code class="inline">.git/</code>.<br>
+            2. Viết <code class="inline">Dockerfile</code> Multi-stage (<code class="inline">sdk</code> → <code class="inline">aspnet</code> ~220 MB).<br>
+            3. Gom API + SQL Server + Volume vào <code class="inline">docker-compose.yml</code>.<br>
+            4. Chạy <code class="inline">docker compose up -d --build</code> và test trên Swagger.
+          </p>
+        </div>
+
+        <div class="flow-sep"><span class="flow-tag">↓ Nhá Hàng Topic 34</span></div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">② Tiếp Theo: API Documentation &amp; Versioning</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title">Scalar &amp; OpenAPI</div>
+              <div class="sub-desc">Giao diện tài liệu API hiện đại thay thế Swagger UI cũ trong .NET 9.</div>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title">API Versioning</div>
+              <div class="sub-desc">Quản lý <code class="inline">/api/v1/</code> &amp; <code class="inline">/api/v2/</code> mượt mà, không làm gãy app cũ.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <span>③ <strong>Lưu lại bộ slide</strong> để tra cứu khi Dockerize dự án &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> để đón xem Topic 34 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>
