@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Topic 31: Real-time & Background Jobs (9:16 Editorial Tech)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0c0e14;
+      --bg-canvas: #f6f5f1;
+      --bg-surface: #ffffff;
+      --bg-subtle: #efede6;
+      --bg-ink: #111318;
+      --bg-ide: #161821;
+      --bg-ide-bar: #1e212d;
+      --border: #dfdcd3;
+      --border-strong: #c8c4b8;
+      --text-main: #111318;
+      --text-body: #373c47;
+      --text-muted: #646a78;
+
+      --cobalt: #1d4ed8;
+      --cobalt-soft: #eef4ff;
+      --cobalt-border: #bfdbfe;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+
+      --crimson: #be123c;
+      --crimson-soft: #fff1f2;
+      --crimson-border: #fecdd3;
+
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+
+      --target-size: 24px;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 18px;
+      overflow-wrap: break-word;
+    }
+
+    /* Preview Toolbar */
+    .toolbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #f8fafc;
+    }
+    .toolbar-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toolbar-badge {
+      background: var(--cobalt);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toolbar-controls { display: flex; align-items: center; gap: 8px; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      min-block-size: var(--target-size);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.active { background: var(--cobalt); border-color: var(--cobalt); }
+    .page-indicator { font-size: 13px; font-weight: 600; color: #cbd5e1; min-width: 64px; text-align: center; }
+
+    .stage {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    /* 9:16 Vertical Mobile Canvas (720x1280 CSS -> 1080x1920 PNG at 1.5x) */
+    .slide {
+      width: 720px;
+      height: 1280px;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-canvas);
+      border-radius: 20px;
+      padding: 68px 66px 196px 44px;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.visible { display: flex; }
+    body.grid-mode .slide { display: flex; }
+
+    /* Minimal Top-Right Slide Counter */
+    .slide-header {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .slide-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Typography */
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 33px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      font-size: 16.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .ico {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: -3px;
+    }
+
+    /* Surface Cards */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+    .panel.tint-cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .panel.tint-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .panel.tint-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .panel.tint-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .panel.tint-teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .panel.tint-violet { background: var(--violet-soft); border-color: var(--violet-border); }
+    .panel.dark-ink {
+      background: var(--bg-ink);
+      border-color: #262a36;
+      color: #f8fafc;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.2px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .sp-cobalt { background: var(--cobalt); color: #ffffff; }
+    .sp-emerald { background: var(--emerald); color: #ffffff; }
+    .sp-amber { background: var(--amber); color: #ffffff; }
+    .sp-crimson { background: var(--crimson); color: #ffffff; }
+    .sp-teal { background: var(--teal); color: #ffffff; }
+    .sp-violet { background: var(--violet); color: #ffffff; }
+    .sp-ink { background: var(--bg-ink); color: #ffffff; }
+
+    .panel-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 17.2px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .panel.dark-ink .panel-title { color: #f8fafc; }
+
+    .body-text {
+      font-size: 15.2px;
+      color: var(--text-body);
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    .panel.dark-ink .body-text { color: #cbd5e1; }
+
+    /* Flow Connector */
+    .flow-sep {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .flow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 12.8px;
+      font-weight: 700;
+      padding: 4px 13px;
+      border-radius: 999px;
+    }
+
+    /* Two-column Bento */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-2 > * { min-inline-size: 0; }
+
+    .sub-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sub-card.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .sub-card.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .sub-card.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .sub-card.cobalt { background: var(--cobalt-soft); border-color: var(--cobalt-border); }
+    .sub-card.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+    .sub-card.violet { background: var(--violet-soft); border-color: var(--violet-border); }
+
+    .sub-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 15.2px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-desc {
+      font-size: 14px;
+      color: var(--text-body);
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* Authentic IDE & Terminal Window */
+    .ide-win {
+      background: var(--bg-ide);
+      border: 1px solid #2b3040;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    .ide-tabs {
+      background: var(--bg-ide-bar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 0;
+      border-bottom: 1px solid #2b3040;
+      min-height: 34px;
+    }
+    .ide-tab-list { display: flex; align-items: stretch; }
+    .ide-tab {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-ide);
+      padding: 7px 13px;
+      border-right: 1px solid #2b3040;
+      border-top: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ide-tab.emerald-top { border-top-color: #34d399; }
+    .ide-tab.violet-top { border-top-color: #a78bfa; }
+    .ide-tab.amber-top { border-top-color: #fbbf24; }
+    .ide-tab.muted {
+      background: transparent;
+      color: #7c859e;
+      border-top: 2px solid transparent;
+      font-weight: 500;
+    }
+    .ide-lang {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .ide-status {
+      background: #1a1d27;
+      border-top: 1px solid #2b3040;
+      padding: 5px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #7c859e;
+    }
+
+    /* Terminal / DevTools Window */
+    .term-win {
+      background: #0d1017;
+      border: 1px solid #262b38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .term-head {
+      background: #171b26;
+      border-bottom: 1px solid #262b38;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.8px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .term-body {
+      padding: 11px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ps-prompt { color: #38bdf8; font-weight: 700; }
+    .ps-cmd { color: #f8fafc; font-weight: 600; }
+    .ps-ok { color: #34d399; }
+    .ps-dim { color: #64748b; }
+    .ps-warn { color: #fbbf24; }
+    .ps-err { color: #fb7185; }
+
+    /* Code Rows with Line Numbers + Annotation Badges */
+    .code-rows {
+      background: var(--bg-ide);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-ligatures: none;
+      font-size: 12px;
+      line-height: 1.46;
+      padding: 10px 13px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cl {
+      display: flex;
+      align-items: baseline;
+      min-inline-size: 0;
+    }
+    .cl.hl {
+      background: rgba(59, 130, 246, 0.12);
+      border-radius: 4px;
+    }
+    .ln {
+      width: 22px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 7px;
+      color: #4b5563;
+      font-size: 10.6px;
+      user-select: none;
+    }
+    .g {
+      width: 24px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .c {
+      flex: 1;
+      min-inline-size: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .kw { color: #93c5fd; font-weight: 600; }
+    .ty { color: #5eead4; }
+    .str { color: #fde68a; }
+    .fn { color: #c4b5fd; }
+    .cm { color: #6b7280; }
+    .err { color: #fda4af; font-weight: 600; }
+    .ok { color: #6ee7b7; font-weight: 600; }
+    .at { color: #fca5a5; font-weight: 600; }
+
+    .anno {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .a-crimson { background: #fb7185; color: #111318; }
+    .a-cobalt { background: #60a5fa; color: #111318; }
+    .a-teal { background: #2dd4bf; color: #111318; }
+    .a-emerald { background: #34d399; color: #111318; }
+    .a-amber { background: #fbbf24; color: #111318; }
+
+    /* Explanation List */
+    .explain-list { display: flex; flex-direction: column; gap: 8px; }
+    .explain-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 13px;
+    }
+    .num-dot {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .nd-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .nd-cobalt { background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border); }
+    .nd-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .nd-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .nd-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .nd-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+
+    /* Takeaway Banner */
+    .takeaway {
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14.3px;
+      font-weight: 600;
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .tk-cobalt { background: var(--cobalt-soft); border: 1px solid var(--cobalt-border); color: #1e3a8a; }
+    .tk-emerald { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #064e3b; }
+    .tk-crimson { background: var(--crimson-soft); border: 1px solid var(--crimson-border); color: #881337; }
+    .tk-amber { background: var(--amber-soft); border: 1px solid var(--amber-border); color: #78350f; }
+    .tk-ink { background: var(--bg-ink); border: 1px solid #262a36; color: #f8fafc; }
+
+    /* Table */
+    .table-wrap {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.8px;
+      line-height: 1.36;
+    }
+    th { background: var(--bg-subtle); font-weight: 700; color: var(--text-main); }
+    th.hi { background: var(--cobalt-soft); color: var(--cobalt); }
+    th.hi-v { background: var(--violet-soft); color: var(--violet); }
+    td.hi { background: #f5f9ff; font-weight: 600; color: #1e3a8a; }
+    tr:last-child td { border-bottom: none; }
+
+    /* Hangfire Dashboard Mockup */
+    .hf-win {
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .hf-nav {
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.2px;
+      font-weight: 700;
+    }
+    .hf-tabs {
+      display: flex;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .hf-tabs .on { color: #38bdf8; }
+    .hf-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+    .hf-stat {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      text-align: center;
+    }
+    .hf-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .hf-lbl {
+      font-size: 10.8px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Export Mode */
+    body.export-mode { padding: 0; margin: 0; background: var(--bg-canvas); display: block; }
+    body.export-mode .toolbar { display: none; }
+    body.export-mode .stage { max-width: none; width: 100vw; height: 100vh; }
+    body.export-mode .slide.visible {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 68px 66px 196px 44px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">TOPIC 31 • 9:16</span>
+      <span>Real-time &amp; Background Jobs (.NET 8+)</span>
+    </div>
+    <div class="toolbar-controls">
+      <button id="btnPrev" type="button">← Trước</button>
+      <span class="page-indicator" id="pageIndicator">02 / 12</span>
+      <button id="btnNext" type="button">Sau →</button>
+      <button id="btnMode" type="button">Xem tất cả</button>
+    </div>
+  </div>
+
+  <main class="stage">
+
+    <!-- SLIDE 02: WHY REAL-TIME & BACKGROUND JOBS -->
+    <section class="slide visible" data-num="02">
+      <div class="slide-header"><span class="slide-num">02 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tại sao không dùng HTTP cho mọi thứ?</h1>
+          <p class="subtitle">HTTP Request/Response truyền thống chỉ hợp khi Client chủ động hỏi — gặp 2 bài toán dưới đây sẽ "đuối" ngay.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① HẠN CHẾ CỦA HTTP TRUYỀN THỐNG</span>
+            <span class="panel-title">Polling tốn tài nguyên &amp; Loading kéo dài</span>
+          </div>
+          <p class="body-text">Nếu muốn cập nhật tin nhắn mới, Client phải liên tục gọi API mỗi 2 giây (Polling). Còn nếu gửi 500 email trong Endpoint, User phải ngồi nhìn màn hình xoay vòng chờ HTTP timeout.</p>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ Giải pháp chuẩn Backend .NET</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel tint-cobalt" style="padding:13px 14px;">
+            <div class="panel-head">
+              <span class="step-pill sp-cobalt">②A REAL-TIME</span>
+            </div>
+            <div class="panel-title" style="color:var(--cobalt);">SignalR (Đẩy tức thì)</div>
+            <p class="body-text" style="font-size:14.4px;">Server chủ động bắn dữ liệu xuống Client ngay lập tức qua kết nối 2 chiều.</p>
+            <div class="sub-card" style="padding:8px 10px;">
+              <div class="sub-desc" style="font-size:13.2px;"><strong>Dùng cho:</strong> Chat, thông báo chuông, live dashboard, theo dõi đơn hàng.</div>
+            </div>
+          </div>
+
+          <div class="panel tint-violet" style="padding:13px 14px;">
+            <div class="panel-head">
+              <span class="step-pill sp-violet">②B BACKGROUND JOBS</span>
+            </div>
+            <div class="panel-title" style="color:var(--violet);">Worker &amp; Hangfire</div>
+            <p class="body-text" style="font-size:14.4px;">Trả HTTP <code class="inline">202 Accepted</code> ngay cho User, việc nặng đẩy ra luồng ngầm xử lý sau.</p>
+            <div class="sub-card" style="padding:8px 10px;">
+              <div class="sub-desc" style="font-size:13.2px;"><strong>Dùng cho:</strong> Gửi email, xuất PDF/Excel, đồng bộ DB, dọn rác định kỳ.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">③ LUỒNG XỬ LÝ CHUẨN PRODUCTION</span>
+          </div>
+          <p class="body-text">Client bấm <strong>"Xuất báo cáo"</strong> → API đẩy Job vào <strong>Hangfire</strong> và trả về ngay → Worker xử lý xong gọi <strong>SignalR</strong> báo chuông cho Client tải file!</p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          <span>Nguyên tắc vàng: Đừng bắt người dùng chờ những việc máy có thể chạy ngầm hoặc đẩy tức thì!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 03: WHAT IS SIGNALR & TRANSPORTS -->
+    <section class="slide" data-num="03">
+      <div class="slide-header"><span class="slide-num">03 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>SignalR là gì &amp; Cơ chế kết nối</h1>
+          <p class="subtitle">Thư viện Real-time mã nguồn mở tích hợp sẵn trong ASP.NET Core — không cần cài thêm NuGet cho Server.</p>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① TRÁI TIM LÀ "HUB"</span>
+            <span class="panel-title">Giao tiếp RPC 2 chiều Server ↔ Client</span>
+          </div>
+          <p class="body-text">Thay vì gửi URL qua lại, Client và Server gọi thẳng tên hàm (Method) của nhau thông qua lớp kế thừa <code class="inline">Hub</code>. Hỗ trợ gửi tới <strong>tất cả</strong>, <strong>1 User</strong>, hoặc <strong>1 Group</strong>.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-teal">② TỰ ĐỘNG CHỌN GIAO THỨC (FALLBACK)</span>
+          </div>
+          <div class="explain-list" style="gap:7px;">
+            <div class="explain-row" style="border-color:var(--emerald-border);background:var(--emerald-soft);">
+              <span class="num-dot nd-emerald">1</span>
+              <div class="body-text" style="font-size:14.4px;"><strong>WebSockets (Ưu tiên #1):</strong> Kết nối 2 chiều thực sự (Full-duplex), độ trễ thấp nhất.</div>
+            </div>
+            <div class="explain-row">
+              <span class="num-dot nd-cobalt">2</span>
+              <div class="body-text" style="font-size:14.4px;"><strong>Server-Sent Events (SSE):</strong> Nếu proxy chặn WebSockets, tự hạ xuống 1 chiều Server → Client.</div>
+            </div>
+            <div class="explain-row">
+              <span class="num-dot nd-amber">3</span>
+              <div class="body-text" style="font-size:14.4px;"><strong>Long Polling (Dự phòng cuối):</strong> Giữ HTTP request mở đến khi có dữ liệu mới trả về.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel tint-violet">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">③ NHẮM ĐÚNG NGƯỜI NHẬN TRONG C#</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card">
+              <div class="sub-title" style="font-size:13.8px;"><code class="inline">Clients.All</code></div>
+              <p class="sub-desc" style="font-size:13.2px;">Phát tới mọi tab đang kết nối (VD: Thông báo bảo trì).</p>
+            </div>
+            <div class="sub-card">
+              <div class="sub-title" style="font-size:13.8px;"><code class="inline">Clients.Group("vip")</code></div>
+              <p class="sub-desc" style="font-size:13.2px;">Chỉ gửi cho các user đã tham gia nhóm/phòng chat.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-cobalt">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span>Bạn chỉ cần viết logic C# trong Hub — SignalR tự động thương lượng giao thức tốt nhất cho từng trình duyệt!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 04: SIGNALR SERVER CODE -->
+    <section class="slide" data-num="04">
+      <div class="slide-header"><span class="slide-num">04 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Code thực chiến: Tạo SignalR Hub</h1>
+          <p class="subtitle">Chỉ cần 3 bước để biến ASP.NET Core Web API thành Real-time Server.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab">NotificationHub.cs</div>
+              <div class="ide-tab muted">Program.cs</div>
+            </div>
+            <span class="ide-lang">C# 12</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">public class</span> <span class="ty">NotificationHub</span> : <span class="ty">Hub</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    <span class="kw">public async</span> <span class="ty">Task</span> <span class="fn">JoinOrderRoom</span>(<span class="kw">string</span> orderId)</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">        => <span class="kw">await</span> Groups.<span class="fn">AddToGroupAsync</span>(Context.ConnectionId, orderId);</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">}</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"><span class="cm">// --- Trong Program.cs ---</span></span></div>
+            <div class="cl hl"><span class="ln">7</span><span class="g"><span class="anno a-teal">2</span></span><span class="c">builder.Services.<span class="fn">AddSignalR</span>();</span></div>
+            <div class="cl hl"><span class="ln">8</span><span class="g"><span class="anno a-teal">2</span></span><span class="c">app.<span class="fn">MapHub</span>&lt;<span class="ty">NotificationHub</span>&gt;(<span class="str">"/hubs/notify"</span>);</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c"><span class="cm">// --- Bắn từ Endpoint / Service bất kỳ ---</span></span></div>
+            <div class="cl hl"><span class="ln">10</span><span class="g"><span class="anno a-emerald">3</span></span><span class="c">app.<span class="fn">MapPost</span>(<span class="str">"/orders/{id}/pay"</span>, <span class="kw">async</span> (<span class="kw">string</span> id, <span class="ty">IHubContext</span>&lt;<span class="ty">NotificationHub</span>&gt; hub) =&gt; {</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">    <span class="kw">await</span> hub.Clients.<span class="fn">Group</span>(id).<span class="fn">SendAsync</span>(<span class="str">"OrderPaid"</span>, <span class="kw">new</span> { id, status = <span class="str">"Paid"</span> });</span></div>
+            <div class="cl"><span class="ln">12</span><span class="g"></span><span class="c">    <span class="kw">return</span> Results.<span class="fn">Ok</span>();</span></div>
+            <div class="cl"><span class="ln">13</span><span class="g"></span><span class="c">});</span></div>
+          </div>
+          <div class="ide-status"><span>SignalR Core</span><span>0 errors</span></div>
+        </div>
+
+        <div class="explain-list">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text" style="font-size:14.4px;">Kế thừa <code class="inline">Hub</code> để quản lý kết nối (<code class="inline">ConnectionId</code>) và gom nhóm theo <code class="inline">orderId</code>.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-teal">2</span>
+            <div class="body-text" style="font-size:14.4px;">Đăng ký <code class="inline">AddSignalR()</code> và ánh xạ đường dẫn WebSocket bằng <code class="inline">MapHub&lt;T&gt;</code>.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">3</span>
+            <div class="body-text" style="font-size:14.4px;">Muốn đẩy tin từ Service/Controller? Inject <code class="inline">IHubContext&lt;NotificationHub&gt;</code> là gọi được ngay!</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+          <span>Mẹo hay: Không nên viết logic nghiệp vụ nặng trong Hub — hãy xử lý ở Service rồi dùng IHubContext bắn kết quả.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 05: SIGNALR CLIENT & DEVTOOLS WS -->
+    <section class="slide" data-num="05">
+      <div class="slide-header"><span class="slide-num">05 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Kết nối Client &amp; Kiểm tra WebSocket</h1>
+          <p class="subtitle">Phía Frontend dùng package <code class="inline">@microsoft/signalr</code> và theo dõi frame trực tiếp trên DevTools.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">signalr-client.js</div>
+            </div>
+            <span class="ide-lang">ES Module</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl"><span class="ln">1</span><span class="g"></span><span class="c"><span class="kw">const</span> conn = <span class="kw">new</span> signalR.<span class="fn">HubConnectionBuilder</span>()</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">  .<span class="fn">withUrl</span>(<span class="str">"https://localhost:7001/hubs/notify"</span>)</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-emerald">1</span></span><span class="c">  .<span class="fn">withAutomaticReconnect</span>() <span class="cm">// Tự nối lại nếu rớt mạng</span></span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">  .<span class="fn">build</span>();</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-cobalt">2</span></span><span class="c">conn.<span class="fn">on</span>(<span class="str">"OrderPaid"</span>, (data) =&gt; <span class="fn">showToast</span>(<span class="str">`Đơn ${data.id} đã trả!`</span>));</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c"><span class="kw">await</span> conn.<span class="fn">start</span>();</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c"><span class="kw">await</span> conn.<span class="fn">invoke</span>(<span class="str">"JoinOrderRoom"</span>, <span class="str">"ORD-99"</span>);</span></div>
+          </div>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>Chrome DevTools • Network → WS (Messages)</span>
+            <span style="color:#34d399;">● 101 Switching Protocols</span>
+          </div>
+          <div class="term-body"><span class="ps-dim">14:20:01</span> <span class="ps-ok">↑</span> {"protocol":"json","version":1}
+<span class="ps-dim">14:20:02</span> <span class="ps-ok">↑</span> {"type":1,"target":"JoinOrderRoom","arguments":["ORD-99"]}
+<span class="ps-dim">14:20:08</span> <span class="ps-prompt">↓</span> {"type":1,"target":"<span class="ps-warn">OrderPaid</span>","arguments":[{"id":"ORD-99","status":"Paid"}]}</div>
+        </div>
+
+        <div class="explain-list" style="gap:7px;">
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">1</span>
+            <div class="body-text" style="font-size:14.4px;"><strong>Luôn bật</strong> <code class="inline">withAutomaticReconnect()</code>: mặc định thử nối lại sau 0s, 2s, 10s, 30s khi mạng chập chờn.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">2</span>
+            <div class="body-text" style="font-size:14.4px;">Tên sự kiện <code class="inline">"OrderPaid"</code> ở <code class="inline">conn.on(...)</code> phải khớp chính xác chuỗi ở <code class="inline">SendAsync(...)</code> phía C#.</div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-amber">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          <span>Lưu ý CORS: SignalR yêu cầu bật .AllowCredentials() — không được dùng AllowAnyOrigin() chung với SignalR!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 06: BACKGROUNDSERVICE (IHOSTEDSERVICE) -->
+    <section class="slide" data-num="06">
+      <div class="slide-header"><span class="slide-num">06 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>BackgroundService: Chạy ngầm built-in</h1>
+          <p class="subtitle">Không cần cài thư viện ngoài — .NET có sẵn <code class="inline">BackgroundService</code> cho các Worker chạy suốt vòng đời App.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab violet-top">SyncCacheWorker.cs</div>
+            </div>
+            <span class="ide-lang">C# • .NET 8</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c"><span class="kw">public class</span> <span class="ty">SyncCacheWorker</span>(<span class="ty">ILogger</span>&lt;<span class="ty">SyncCacheWorker</span>&gt; log) : <span class="ty">BackgroundService</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    <span class="kw">protected override async</span> <span class="ty">Task</span> <span class="fn">ExecuteAsync</span>(<span class="ty">CancellationToken</span> ct)</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">        <span class="kw">using var</span> timer = <span class="kw">new</span> <span class="ty">PeriodicTimer</span>(TimeSpan.<span class="fn">FromMinutes</span>(5));</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">        <span class="kw">while</span> (<span class="kw">await</span> timer.<span class="fn">WaitForNextTickAsync</span>(ct))</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">        {</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">            log.<span class="fn">LogInformation</span>(<span class="str">"Syncing cache at {Time}"</span>, DateTime.UtcNow);</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">        }</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">}</span></div>
+            <div class="cl hl"><span class="ln">12</span><span class="g"><span class="anno a-amber">3</span></span><span class="c"><span class="cm">// Program.cs:</span> builder.Services.<span class="fn">AddHostedService</span>&lt;<span class="ty">SyncCacheWorker</span>&gt;();</span></div>
+          </div>
+        </div>
+
+        <div class="term-win">
+          <div class="term-head">
+            <span>dotnet run — Console Output</span>
+            <span>PID 18420</span>
+          </div>
+          <div class="term-body"><span class="ps-ok">info:</span> Microsoft.Hosting.Lifetime[14] Now listening on: https://localhost:7001
+<span class="ps-prompt">info:</span> SyncCacheWorker[0] Syncing cache at 14:25:00Z
+<span class="ps-prompt">info:</span> SyncCacheWorker[0] Syncing cache at 14:30:00Z</div>
+        </div>
+
+        <div class="explain-list" style="gap:7px;">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text" style="font-size:14.4px;">Kế thừa <code class="inline">BackgroundService</code> (triển khai sẵn <code class="inline">IHostedService</code>), tự chạy khi App khởi động.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-emerald">2</span>
+            <div class="body-text" style="font-size:14.4px;">Ưu tiên dùng <code class="inline">PeriodicTimer</code> (.NET 6+) thay <code class="inline">Task.Delay</code> — không bị lệch nhịp và thoát êm khi tắt App.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">3</span>
+            <div class="body-text" style="font-size:14.4px;">Đăng ký bằng <code class="inline">AddHostedService&lt;T&gt;()</code> (vòng đời <strong>Singleton</strong>).</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 07: SCOPED SERVICE TRAP IN BACKGROUNDSERVICE -->
+    <section class="slide" data-num="07">
+      <div class="slide-header"><span class="slide-num">07 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Bẫy Scoped Service trong Worker</h1>
+          <p class="subtitle">Lỗi kinh điển khiến app sập ngay lúc khởi động khi inject <code class="inline">DbContext</code> vào <code class="inline">BackgroundService</code>.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① NGUYÊN NHÂN NỔ LỖI</span>
+            <span class="panel-title">Singleton nuốt nhầm Scoped</span>
+          </div>
+          <p class="body-text"><code class="inline">BackgroundService</code> là <strong>Singleton</strong> (sống suốt đời App), còn <code class="inline">AppDbContext</code> là <strong>Scoped</strong> (sống theo từng Request). Inject thẳng vào Constructor sẽ bị .NET chặn ngay:</p>
+          <div class="term-win" style="border-radius:10px;">
+            <div class="term-body" style="padding:8px 12px;font-size:11.5px;"><span class="ps-err">InvalidOperationException:</span> Cannot consume scoped service 'AppDbContext' from singleton 'IHostedService'.</div>
+          </div>
+        </div>
+
+        <div class="flow-sep">
+          <span class="flow-tag">↓ Cách fix chuẩn: Dùng IServiceScopeFactory</span>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab emerald-top">OrderCleanupWorker.cs</div>
+            </div>
+            <span class="ide-lang">C# • Fixed</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c"><span class="kw">public class</span> <span class="ty">OrderCleanupWorker</span>(<span class="ty">IServiceScopeFactory</span> scopeFactory) : <span class="ty">BackgroundService</span></span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">{</span></div>
+            <div class="cl"><span class="ln">3</span><span class="g"></span><span class="c">    <span class="kw">protected override async</span> <span class="ty">Task</span> <span class="fn">ExecuteAsync</span>(<span class="ty">CancellationToken</span> ct)</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c">    {</span></div>
+            <div class="cl"><span class="ln">5</span><span class="g"></span><span class="c">        <span class="kw">while</span> (<span class="kw">await</span> _timer.<span class="fn">WaitForNextTickAsync</span>(ct)) {</span></div>
+            <div class="cl hl"><span class="ln">6</span><span class="g"><span class="anno a-cobalt">3</span></span><span class="c">            <span class="kw">await using var</span> scope = scopeFactory.<span class="fn">CreateAsyncScope</span>();</span></div>
+            <div class="cl"><span class="ln">7</span><span class="g"></span><span class="c">            <span class="kw">var</span> db = scope.ServiceProvider.<span class="fn">GetRequiredService</span>&lt;<span class="ty">AppDbContext</span>&gt;();</span></div>
+            <div class="cl"><span class="ln">8</span><span class="g"></span><span class="c">            <span class="kw">await</span> db.<span class="fn">CancelExpiredOrdersAsync</span>(ct);</span></div>
+            <div class="cl"><span class="ln">9</span><span class="g"></span><span class="c">        }</span></div>
+            <div class="cl"><span class="ln">10</span><span class="g"></span><span class="c">    }</span></div>
+            <div class="cl"><span class="ln">11</span><span class="g"></span><span class="c">}</span></div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-emerald">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+          <span>Mỗi lượt lặp tạo 1 Scope mới → dùng xong tự Dispose sạch sẽ, không rò rỉ bộ nhớ hay kẹt ChangeTracker!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 08: HANGFIRE INTRODUCTION -->
+    <section class="slide" data-num="08">
+      <div class="slide-header"><span class="slide-num">08 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Hangfire: Khi Worker thuần chưa đủ đô</h1>
+          <p class="subtitle">Nếu Server restart hoặc crash giữa chừng, <code class="inline">BackgroundService</code> sẽ mất sạch job đang đợi trong RAM.</p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">① TẠI SAO CẦN HANGFIRE?</span>
+            <span class="panel-title">Lưu Job xuống Database (Persistence)</span>
+          </div>
+          <p class="body-text">Hangfire lưu toàn bộ hàng đợi Job vào <strong>SQL Server / PostgreSQL / Redis</strong>. Server tắt bật lại vẫn tự chạy nốt, tự động <strong>Retry</strong> nhiều lần khi lỗi và có sẵn <strong>Dashboard UI</strong>.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">② 4 LOẠI JOB CỐT LÕI CỦA HANGFIRE</span>
+          </div>
+          <div class="grid-2">
+            <div class="sub-card cobalt">
+              <div class="sub-title" style="color:var(--cobalt);">Fire-and-Forget</div>
+              <p class="sub-desc">Chạy ngay lập tức 1 lần ở background (<code class="inline">Enqueue</code>). VD: Gửi email xác nhận.</p>
+            </div>
+            <div class="sub-card teal">
+              <div class="sub-title" style="color:var(--teal);">Delayed</div>
+              <p class="sub-desc">Hẹn giờ chạy sau X phút/giờ (<code class="inline">Schedule</code>). VD: Nhắc thanh toán sau 15 phút.</p>
+            </div>
+            <div class="sub-card violet">
+              <div class="sub-title" style="color:var(--violet);">Recurring (Cron)</div>
+              <p class="sub-desc">Chạy lặp lại theo lịch Cron (<code class="inline">AddOrUpdate</code>). VD: Chốt doanh thu 00:00 mỗi ngày.</p>
+            </div>
+            <div class="sub-card emerald">
+              <div class="sub-title" style="color:var(--emerald);">Continuations</div>
+              <p class="sub-desc">Job B chỉ chạy sau khi Job A thành công (<code class="inline">ContinueJobWith</code>).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.5"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+          <span>Với tác vụ nghiệp vụ quan trọng (tiền bạc, email, hóa đơn), Hangfire giúp bạn ngủ ngon hơn rất nhiều!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 09: HANGFIRE CODE & DASHBOARD -->
+    <section class="slide" data-num="09">
+      <div class="slide-header"><span class="slide-num">09 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Code Hangfire &amp; Dashboard trực quan</h1>
+          <p class="subtitle">Cài <code class="inline">Hangfire.AspNetCore</code> + <code class="inline">Hangfire.SqlServer</code> rồi cấu hình trong vài dòng.</p>
+        </div>
+
+        <div class="ide-win">
+          <div class="ide-tabs">
+            <div class="ide-tab-list">
+              <div class="ide-tab amber-top">Program.cs</div>
+            </div>
+            <span class="ide-lang">C# • Hangfire</span>
+          </div>
+          <div class="code-rows">
+            <div class="cl hl"><span class="ln">1</span><span class="g"><span class="anno a-cobalt">1</span></span><span class="c">builder.Services.<span class="fn">AddHangfire</span>(c =&gt; c.<span class="fn">UseSqlServerStorage</span>(connStr));</span></div>
+            <div class="cl"><span class="ln">2</span><span class="g"></span><span class="c">builder.Services.<span class="fn">AddHangfireServer</span>();</span></div>
+            <div class="cl hl"><span class="ln">3</span><span class="g"><span class="anno a-emerald">2</span></span><span class="c">app.<span class="fn">UseHangfireDashboard</span>(<span class="str">"/hangfire"</span>);</span></div>
+            <div class="cl"><span class="ln">4</span><span class="g"></span><span class="c"><span class="cm">// Đẩy job từ API hoặc lên lịch Cron:</span></span></div>
+            <div class="cl hl"><span class="ln">5</span><span class="g"><span class="anno a-amber">3</span></span><span class="c">BackgroundJob.<span class="fn">Enqueue</span>&lt;<span class="ty">IEmailService</span>&gt;(x =&gt; x.<span class="fn">SendWelcomeAsync</span>(userId));</span></div>
+            <div class="cl"><span class="ln">6</span><span class="g"></span><span class="c">RecurringJob.<span class="fn">AddOrUpdate</span>&lt;<span class="ty">IReportJob</span>&gt;(<span class="str">"daily"</span>, x =&gt; x.<span class="fn">RunAsync</span>(), Cron.<span class="fn">Daily</span>);</span></div>
+          </div>
+        </div>
+
+        <div class="hf-win">
+          <div class="hf-nav">
+            <span>⚡ Hangfire Dashboard</span>
+            <div class="hf-tabs">
+              <span class="on">Jobs</span><span>Retries</span><span>Recurring</span><span>Servers (1)</span>
+            </div>
+          </div>
+          <div class="hf-stats">
+            <div class="hf-stat">
+              <div class="hf-val" style="color:var(--cobalt);">12</div>
+              <div class="hf-lbl">Enqueued</div>
+            </div>
+            <div class="hf-stat">
+              <div class="hf-val" style="color:var(--amber);">3</div>
+              <div class="hf-lbl">Processing</div>
+            </div>
+            <div class="hf-stat">
+              <div class="hf-val" style="color:var(--emerald);">1,428</div>
+              <div class="hf-lbl">Succeeded</div>
+            </div>
+            <div class="hf-stat">
+              <div class="hf-val" style="color:var(--crimson);">2</div>
+              <div class="hf-lbl">Failed (Retry)</div>
+            </div>
+          </div>
+          <div style="padding:9px 12px;font-family:'JetBrains Mono',monospace;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;color:var(--text-body);">
+            <span>#1430 • <strong style="color:var(--text-main);">IEmailService.SendWelcomeAsync</strong></span>
+            <span style="background:var(--emerald-soft);color:var(--emerald);padding:2px 8px;border-radius:999px;font-weight:700;">Succeeded (42ms)</span>
+          </div>
+        </div>
+
+        <div class="explain-list" style="gap:6px;">
+          <div class="explain-row">
+            <span class="num-dot nd-cobalt">1</span>
+            <div class="body-text" style="font-size:14.2px;">Cấu hình Storage (SQL/Redis) và bật <code class="inline">AddHangfireServer()</code> để tạo các Worker xử lý ngầm.</div>
+          </div>
+          <div class="explain-row">
+            <span class="num-dot nd-amber">3</span>
+            <div class="body-text" style="font-size:14.2px;">Hangfire tự giải quyết DI (kể cả <code class="inline">Scoped DbContext</code>) bên trong từng Job — không cần tạo Scope tay!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: COMPARISON TABLE -->
+    <section class="slide" data-num="10">
+      <div class="slide-header"><span class="slide-num">10 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>So sánh: BackgroundService vs Hangfire</h1>
+          <p class="subtitle">Cả hai đều chạy tác vụ ngầm trong .NET, nhưng khác hẳn nhau về độ bền vững và vận hành.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:28%;">Tiêu chí</th>
+                <th class="hi" style="width:36%;">BackgroundService</th>
+                <th class="hi-v" style="width:36%;">Hangfire</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Cài đặt</strong></td>
+                <td class="hi">Có sẵn trong .NET</td>
+                <td>Cài NuGet + kết nối DB</td>
+              </tr>
+              <tr>
+                <td><strong>Mất điện / Restart</strong></td>
+                <td class="hi">Mất job đang chờ</td>
+                <td><strong>Lưu DB, tự chạy tiếp</strong></td>
+              </tr>
+              <tr>
+                <td><strong>Retry &amp; Cron</strong></td>
+                <td class="hi">Tự code thủ công</td>
+                <td>Tích hợp sẵn rất mạnh</td>
+              </tr>
+              <tr>
+                <td><strong>Dashboard UI</strong></td>
+                <td class="hi">Không có (xem log)</td>
+                <td>Có UI trực quan, Requeue</td>
+              </tr>
+              <tr>
+                <td><strong>Scope DI</strong></td>
+                <td class="hi">Phải tạo Scope tay</td>
+                <td>Tự tạo Scope mỗi Job</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">① KHI NÀO CHỌN BACKGROUNDSERVICE?</span>
+          </div>
+          <p class="body-text">Tác vụ nhẹ, lặp theo nhịp cố định trong RAM (dọn cache, đọc Message Queue như RabbitMQ/Kafka, ping healthcheck).</p>
+        </div>
+
+        <div class="panel tint-violet">
+          <div class="panel-head">
+            <span class="step-pill sp-violet">② KHI NÀO CHỌN HANGFIRE?</span>
+          </div>
+          <p class="body-text">Gửi email, tạo hóa đơn, xuất báo cáo lớn, hẹn giờ hủy đơn — những việc <strong>không được phép mất</strong> và cần theo dõi.</p>
+        </div>
+
+        <div class="takeaway tk-ink">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Thực tế không phải chọn 1 bỏ 1: dự án chuẩn thường kết hợp cả BackgroundService lẫn Hangfire!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: 3 CLASSIC MISTAKES -->
+    <section class="slide" data-num="11">
+      <div class="slide-header"><span class="slide-num">11 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>3 Lỗi kinh điển khi lên Production</h1>
+          <p class="subtitle">Code chạy mượt ở <code class="inline">localhost</code> nhưng dễ "toang" khi deploy thật nếu bỏ qua 3 điểm này.</p>
+        </div>
+
+        <div class="panel tint-crimson">
+          <div class="panel-head">
+            <span class="step-pill sp-crimson">① QUÊN REDIS BACKPLANE CHO SIGNALR</span>
+          </div>
+          <p class="body-text"><strong>Lỗi:</strong> Scale API lên 2 server (Load Balancer). User A nối Server 1, User B nối Server 2 → nhắn tin không tới được nhau.</p>
+          <p class="body-text"><strong>Fix:</strong> Gắn <code class="inline">AddStackExchangeRedis(...)</code> làm Backplane đồng bộ tin nhắn giữa các server.</p>
+        </div>
+
+        <div class="panel tint-amber">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② MỞ /hangfire DASHBOARD KHÔNG BẢO MẬT</span>
+          </div>
+          <p class="body-text"><strong>Lỗi:</strong> Mặc định ở môi trường non-local Hangfire chặn truy cập, nhưng nhiều bạn mở toang cho mọi người vào xóa/chạy lại Job.</p>
+          <p class="body-text"><strong>Fix:</strong> Bắt buộc truyền <code class="inline">IDashboardAuthorizationFilter</code> (kiểm tra Role Admin).</p>
+        </div>
+
+        <div class="panel tint-cobalt">
+          <div class="panel-head">
+            <span class="step-pill sp-cobalt">③ BỎ QUA CANCELLATIONTOKEN TRONG WORKER</span>
+          </div>
+          <p class="body-text"><strong>Lỗi:</strong> Không truyền <code class="inline">stoppingToken</code> vào <code class="inline">SaveChangesAsync(ct)</code> hoặc vòng lặp → Khi deploy bản mới, app tắt ngang làm đứt dữ liệu.</p>
+          <p class="body-text"><strong>Fix:</strong> Luôn truyền <code class="inline">CancellationToken</code> xuyên suốt để Graceful Shutdown êm ái.</p>
+        </div>
+
+        <div class="takeaway tk-crimson">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          <span>Production không giống localhost: luôn test kịch bản nhiều Server, bảo mật Dashboard &amp; tắt App đột ngột!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: RECAP & TOPIC 32 TEASER -->
+    <section class="slide" data-num="12">
+      <div class="slide-header"><span class="slide-num">12 / 12</span></div>
+      <div class="slide-body">
+        <div class="title-block">
+          <h1>Tổng kết Topic 31 &amp; Bước tiếp theo</h1>
+          <p class="subtitle">Nắm vững 3 công cụ này, Web API của bạn đã sẵn sàng xử lý Real-time và tác vụ ngầm chuẩn kỹ sư.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-pill sp-emerald">① 3 MẢNH GHÉP CẦN NHỚ</span>
+          </div>
+          <div class="explain-list" style="gap:8px;">
+            <div class="explain-row" style="background:var(--cobalt-soft);border-color:var(--cobalt-border);">
+              <span class="num-dot nd-cobalt">1</span>
+              <div class="body-text" style="font-size:14.8px;"><strong>SignalR:</strong> Kết nối 2 chiều tức thì (<code class="inline">WebSockets</code>), dùng <code class="inline">IHubContext</code> đẩy tin từ mọi nơi.</div>
+            </div>
+            <div class="explain-row" style="background:var(--teal-soft);border-color:var(--teal-border);">
+              <span class="num-dot nd-teal">2</span>
+              <div class="body-text" style="font-size:14.8px;"><strong>BackgroundService:</strong> Worker nhẹ có sẵn, dùng <code class="inline">PeriodicTimer</code> + nhớ tạo Scope cho <code class="inline">DbContext</code>.</div>
+            </div>
+            <div class="explain-row" style="background:var(--violet-soft);border-color:var(--violet-border);">
+              <span class="num-dot nd-violet">3</span>
+              <div class="body-text" style="font-size:14.8px;"><strong>Hangfire:</strong> Job bền vững lưu DB, tự Retry, hẹn giờ Cron và có Dashboard theo dõi.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel dark-ink" style="padding:18px 20px;gap:12px;">
+          <div class="panel-head">
+            <span class="step-pill sp-amber">② TIẾP THEO • TOPIC 32</span>
+            <span class="panel-title" style="font-size:19px;">Bảo mật Web API trong .NET</span>
+          </div>
+          <p class="body-text">Có SignalR và Dashboard rồi, làm sao khóa chặt cửa API trước tấn công bên ngoài? Topic 32 sẽ hướng dẫn:</p>
+          <div class="grid-2">
+            <div class="sub-card" style="background:#1c2030;border-color:#2e354d;">
+              <div class="sub-title" style="color:#60a5fa;font-size:14.5px;">CORS &amp; Rate Limiting</div>
+              <p class="sub-desc" style="color:#cbd5e1;font-size:13.2px;">Chống spam request bằng Rate Limiter tích hợp sẵn trong .NET.</p>
+            </div>
+            <div class="sub-card" style="background:#1c2030;border-color:#2e354d;">
+              <div class="sub-title" style="color:#34d399;font-size:14.5px;">Secrets &amp; HTTPS</div>
+              <p class="sub-desc" style="color:#cbd5e1;font-size:13.2px;">Quản lý mật khẩu DB an toàn với User Secrets &amp; Env Vars.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="takeaway tk-ink" style="justify-content:center;text-align:center;font-size:15px;">
+          <span>③ Lưu lại bộ slide để tra cứu &amp; Follow <strong style="color:#60a5fa;">@kaitodeus</strong> để đón xem Topic 32 nhé!</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const pageIndicator = document.getElementById('pageIndicator');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, idx) => s.classList.toggle('visible', idx === current));
+      pageIndicator.textContent = `${slides[current].dataset.num} / 12`;
+      btnPrev.disabled = current === 0;
+      btnNext.disabled = current === slides.length - 1;
+    }
+
+    btnPrev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+    btnNext.addEventListener('click', () => { if (current < slides.length - 1) { current++; render(); } });
+
+    btnMode.addEventListener('click', () => {
+      const isGrid = document.body.classList.toggle('grid-mode');
+      btnMode.classList.toggle('active', isGrid);
+      btnMode.textContent = isGrid ? 'Xem từng trang' : 'Xem tất cả';
+      btnPrev.disabled = isGrid || current === 0;
+      btnNext.disabled = isGrid || current === slides.length - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('grid-mode')) return;
+      if (e.key === 'ArrowRight' && current < slides.length - 1) { current++; render(); }
+      if (e.key === 'ArrowLeft' && current > 0) { current--; render(); }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const exp = params.get('export');
+    if (exp) {
+      document.body.classList.add('export-mode');
+      const targetNum = exp.padStart(2, '0');
+      const idx = slides.findIndex((s) => s.dataset.num === targetNum);
+      if (idx !== -1) { current = idx; render(); }
+    }
+  </script>
+</body>
+</html>

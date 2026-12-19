@@ -1,0 +1,11 @@
+Topic 31 — Real-time & Background Jobs trong ASP.NET Core ⚡
+
+Đừng bắt người dùng ngồi nhìn màn hình loading chỉ để chờ gửi email hay F5 liên tục để xem thông báo mới! Vuốt từng ảnh để nắm trọn bộ 3 công cụ xử lý tức thì & chạy ngầm chuẩn .NET:
+• Slide 02–05: SignalR & WebSockets — Tạo Hub, bắn thông báo từ Service và tự động nối lại khi rớt mạng
+• Slide 06–07: BackgroundService (IHostedService) — Viết worker chạy ngầm với PeriodicTimer & cách né bẫy Scoped DbContext
+• Slide 08–10: Hangfire — Lưu Job xuống DB, tự động Retry, lên lịch Cron kèm Dashboard trực quan & bảng so sánh chọn công cụ
+• Slide 11–12: 3 lỗi kinh điển khi lên Production (Redis Backplane, bảo mật Dashboard) & nhá hàng Topic 32 (Bảo mật Web API)
+
+Lưu lại bộ slide để áp dụng ngay vào dự án và Follow @kaitodeus nhé!
+
+#csharp #dotnet #dotnetcore #aspnetcore #signalr #hangfire #backgroundservice #backend #laptrinh #vibecoding
