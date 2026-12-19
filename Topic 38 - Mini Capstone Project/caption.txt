@@ -1,0 +1,11 @@
+Topic 38 — Mini Capstone Project: Từ Localhost đến Production (.NET API) 🏆🚀
+
+Học hết C#, EF Core, JWT, Clean Architecture, RabbitMQ, Docker rồi nhưng ghép lại thành 1 dự án hoàn chỉnh thế nào? Vuốt từng ảnh để xem bản thiết kế E-Commerce Order API chuẩn kỹ sư Backend .NET:
+• Slide 02–04: Kiến trúc tổng thể, Solution Clean Architecture & thiết kế Entity/DTOs
+• Slide 05–07: Luồng đặt hàng thực chiến (Transaction + MassTransit), JWT + Cache & Scalar/Swagger
+• Slide 08–10: xUnit/Integration Test, Docker Compose 1 lệnh & CI/CD với GitHub Actions
+• Slide 11–12: Checklist hoàn thiện Portfolio đưa vào CV & Tổng kết hành trình 38 Topics
+
+Lưu lại lộ trình này để làm dự án cá nhân ngay và Follow @kaitodeus nhé! 💻✨
+
+#csharp #dotnet #dotnetcore #aspnetcore #cleanarchitecture #docker #cicd #backend #laptrinh #vibecoding
