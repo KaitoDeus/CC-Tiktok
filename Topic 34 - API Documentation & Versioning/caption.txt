@@ -1,11 +1,11 @@
-Code Web API chạy ngon nhưng Frontend hỏi "API trả gì vậy anh?" suốt ngày? 😅
+Topic 34 — API Documentation & Versioning trong ASP.NET Core 📄
 
-Lướt nhanh 12 slides để biến ASP.NET Core Web API của bạn thành chuẩn Production:
-• Slide 02–05: OpenAPI & Scalar UI — thay thế Swagger cực đẹp từ .NET 9+
-• Slide 06–08: API Versioning (/api/v1, /api/v2) nâng cấp không làm sập app cũ
-• Slide 09–10: Chuẩn hóa Response với ApiResponse<T> & ProblemDetails (RFC 9457)
-• Slide 11–12: 3 lỗi kinh điển hay gặp & nhá hàng Topic 35 (RabbitMQ + MassTransit)
+Đừng để Frontend phải nhắn hỏi "API trả field gì?" hay sửa 1 dòng code mà sập cả app mobile bản cũ! Vuốt từng ảnh để nâng cấp Web API lên chuẩn Production:
+• Slide 02–05: OpenAPI & Scalar UI — thay thế Swagger cực mượt từ .NET 9+, tự sinh code mẫu & test ngay trên trình duyệt
+• Slide 06–08: API Versioning (/api/v1, /api/v2) — nâng cấp tính năng mới an toàn, đánh dấu Deprecated đúng chuẩn
+• Slide 09–10: Chuẩn hóa Response với ApiResponse<T> & báo lỗi chuẩn RFC 9457 (ProblemDetails + traceId)
+• Slide 11–12: 3 lỗi kinh điển khi làm Docs/Versioning & nhá hàng Topic 35 (RabbitMQ + MassTransit)
 
-Lưu lại để tra cứu khi dựng dự án & Follow @kaitodeus để học tiếp Phase 7 nhé! 🚀
+Lưu lại bộ slide để áp dụng ngay vào dự án và Follow @kaitodeus để học tiếp Phase 7 nhé! 🚀
 
-#csharp #dotnet #aspnetcore #webapi #backend #scalar #swagger #apiversioning #programming #kaitodeus
+#csharp #dotnet #dotnetcore #aspnetcore #webapi #scalar #swagger #apiversioning #backend #laptrinh #kaitodeus
